@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { Lightbulb, Trophy } from "lucide-react";
+import { Trophy } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { DeleteMatchDialog } from "@/components/delete-match-dialog";
 import { EmptyState } from "@/components/empty-state";
@@ -19,7 +19,6 @@ import { drawCount, recordSummary, WIN_RATE_HINT, winRatePercent } from "@/lib/r
 import { sportsOrTennis } from "@/lib/player-sports";
 import {
   dashboardSummaryQueryOptions,
-  dashboardTipsQueryOptions,
   matchesQueryOptions,
   meQueryOptions,
 } from "@/lib/queries";
@@ -42,7 +41,6 @@ export function HistoryPage() {
   const esporte = search.esporte;
   const { data: user } = useQuery(meQueryOptions());
   const { data: summary, isPending: summaryPending } = useQuery(dashboardSummaryQueryOptions(esporte));
-  const { data: tips = [], isPending: tipsPending } = useQuery(dashboardTipsQueryOptions());
   const { data: matchesPage, isPending: matchesPending, isFetching: matchesFetching } = useQuery(
     matchesQueryOptions({
       page,
@@ -130,27 +128,6 @@ export function HistoryPage() {
                 </div>
               </div>
             </section>
-
-            {tipsPending ? (
-              <section className="grid gap-3">
-                <Skeleton className="h-5 w-40" />
-                <Skeleton className="h-14 rounded-xl" />
-              </section>
-            ) : tips.length > 0 ? (
-              <section className="grid gap-3">
-                <SectionTitle icon={Lightbulb}>Avisos de melhoria</SectionTitle>
-                <div className="grid gap-2">
-                  {tips.map((tip) => (
-                    <p
-                      key={tip}
-                      className="rounded-xl border-l-4 border-warning bg-warning/8 px-3 py-2.5 text-sm"
-                    >
-                      {tip}
-                    </p>
-                  ))}
-                </div>
-              </section>
-            ) : null}
 
             <SportFilter
               sports={sportsOrTennis(user?.sports)}

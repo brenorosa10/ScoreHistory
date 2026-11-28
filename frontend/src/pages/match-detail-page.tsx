@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { ChevronRight, Lightbulb, Pencil } from "lucide-react";
+import { ChevronRight, Pencil } from "lucide-react";
 import { useState } from "react";
 import { OpponentDetailsDialog } from "@/components/opponent-details-dialog";
 import { PageHeader } from "@/components/page-header";
@@ -63,12 +63,6 @@ export function MatchDetailPage() {
   const draws = drawCount(played, wins, losses, h2h?.draws);
   const decided = wins + losses;
   const share = decided === 0 ? 0 : Math.round((wins / decided) * 100);
-
-  const tips = [
-    match.weaknesses ? `Trabalhe isto no treino: ${match.weaknesses}` : null,
-    match.opponentStrengths ? `O adversário impôs: ${match.opponentStrengths}` : null,
-    match.won === false ? "Revise o plano de jogo deste confronto antes do próximo duelo." : null,
-  ].filter((value): value is string => Boolean(value));
 
   const details = [
     { title: "Seus pontos fortes", value: match.strengths },
@@ -173,20 +167,6 @@ export function MatchDetailPage() {
           h2h={h2h}
           onClose={() => setOpponentOpen(false)}
         />
-
-        {tips.length > 0 ? (
-          <section className="grid gap-2">
-            <h2 className="flex items-center gap-2 text-base font-semibold">
-              <Lightbulb className="size-4 text-muted-foreground" />
-              Avisos de melhoria
-            </h2>
-            {tips.map((tip) => (
-              <p key={tip} className="rounded-xl border-l-4 border-warning bg-warning/8 px-3 py-2.5 text-sm">
-                {tip}
-              </p>
-            ))}
-          </section>
-        ) : null}
 
         {details.length > 0 ? (
           <section className="grid gap-3 rounded-2xl border bg-card p-4 shadow-xs">
