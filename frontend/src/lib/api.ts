@@ -426,12 +426,6 @@ export async function getDashboardHeadToHeadByOpponent(
   return parseJson(response, "Não foi possível carregar o confronto.");
 }
 
-export async function getDashboardTips(): Promise<string[]> {
-  const response = await fetch(`${API_URL}/api/dashboard/tips`, { headers: authHeaders() });
-  const body = await parseJson<{ tips: string[] }>(response, "Não foi possível carregar os avisos.");
-  return body.tips;
-}
-
 export async function getMatch(id: string): Promise<MatchRecord> {
   const response = await fetch(`${API_URL}/api/matches/${id}`, { headers: authHeaders() });
   return parseJson(response, "Não foi possível carregar a partida.");

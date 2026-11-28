@@ -5,7 +5,6 @@ import {
   getDashboardHeadToHead,
   getDashboardHeadToHeadByOpponent,
   getDashboardSummary,
-  getDashboardTips,
   getFinance,
   listExpenses,
   getMatch,
@@ -102,12 +101,6 @@ export const dashboardHeadToHeadByOpponentQueryOptions = (opponentId: string, sp
     queryKey: [...dashboardQueryKey, "head-to-head", opponentId, sport ?? "all"] as const,
     queryFn: () => getDashboardHeadToHeadByOpponent(opponentId, sport),
     enabled: Boolean(opponentId),
-  });
-
-export const dashboardTipsQueryOptions = () =>
-  queryOptions({
-    queryKey: [...dashboardQueryKey, "tips"] as const,
-    queryFn: getDashboardTips,
   });
 
 export const racketsQueryOptions = () =>
