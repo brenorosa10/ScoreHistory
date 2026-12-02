@@ -65,7 +65,10 @@ public sealed class MatchExchangeController(AppDbContext db) : ControllerBase
                 row.Surface ?? "",
                 row.Partner ?? "",
                 row.Second ?? "",
-                row.Notes ?? ""
+                row.Notes ?? "",
+                row.DurationMinutes?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+                row.DistanceKm?.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("pt-BR")) ?? "",
+                row.Calories?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? ""
             ]);
         }
 
@@ -167,7 +170,10 @@ public sealed class MatchExchangeController(AppDbContext db) : ControllerBase
                 Sport = row.Sport,
                 PartnerName = row.PartnerName,
                 SecondOpponentName = row.SecondOpponentName,
-                Notes = row.Notes
+                Notes = row.Notes,
+                DurationMinutes = row.DurationMinutes,
+                DistanceKm = row.DistanceKm,
+                Calories = row.Calories
             });
             created++;
         }
@@ -176,7 +182,7 @@ public sealed class MatchExchangeController(AppDbContext db) : ControllerBase
         return Ok(new ImportResponse(true, created, preview, []));
     }
 
-    private async Task<List<(DateTime PlayedAt, string Opponent, string Score, bool? Won, string Sport, string? Surface, string? Partner, string? Second, string? Notes)>?> LoadRows(
+    private async Task<List<(DateTime PlayedAt, string Opponent, string Score, bool? Won, string Sport, string? Surface, string? Partner, string? Second, string? Notes, int? DurationMinutes, decimal? DistanceKm, int? Calories)>?> LoadRows(
         CancellationToken cancellationToken)
     {
         var userId = CurrentUser.GetId(User);
@@ -200,6 +206,9 @@ public sealed class MatchExchangeController(AppDbContext db) : ControllerBase
             Surfaces.Effective(match.Surface, match.CourtType),
             match.PartnerName,
             match.SecondOpponentName,
-            match.Notes)).ToList();
+            match.Notes,
+            match.DurationMinutes,
+            match.DistanceKm,
+            match.Calories)).ToList();
     }
 }

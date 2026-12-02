@@ -122,5 +122,11 @@ function toFormValues(match: MatchRecord): MatchFormValues {
     weaknesses: match.weaknesses ?? "",
     opponentStrengths: match.opponentStrengths ?? "",
     opponentWeaknesses: match.opponentWeaknesses ?? "",
+    durationHours:
+      match.durationMinutes == null ? "" : String(Math.floor(match.durationMinutes / 60)),
+    durationMinutes: match.durationMinutes == null ? "" : String(match.durationMinutes % 60),
+    distanceKm:
+      match.distanceKm == null ? "" : String(match.distanceKm).replace(".", ","),
+    calories: match.calories == null ? "" : String(match.calories),
   };
 }

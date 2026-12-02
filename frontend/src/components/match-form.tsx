@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useScrollToFieldError } from "@/hooks/use-scroll-to-field-error";
 import type { MatchPayload } from "@/lib/api";
 import { COURT_TYPE_OPTIONS } from "@/lib/constants";
-import { dateInputError, formatInputDate, todayInputValue } from "@/lib/format";
+import { dateInputError, formatInputDate, parseKilometers, parseOptionalInt, todayInputValue } from "@/lib/format";
 import {
   PLAYER_SPORTS,
   courtApplies,
@@ -52,6 +52,10 @@ export type MatchFormValues = {
   weaknesses: string;
   opponentStrengths: string;
   opponentWeaknesses: string;
+  durationHours: string;
+  durationMinutes: string;
+  distanceKm: string;
+  calories: string;
 };
 
 type MatchFormProps = {
@@ -117,6 +121,10 @@ export function MatchForm({
       weaknesses: "",
       opponentStrengths: "",
       opponentWeaknesses: "",
+      durationHours: "",
+      durationMinutes: "",
+      distanceKm: "",
+      calories: "",
       ...defaultValues,
     },
   });
@@ -187,6 +195,25 @@ export function MatchForm({
             return;
           }
 
+          const hours = parseOptionalInt(values.durationHours, 24);
+          const minutes = parseOptionalInt(values.durationMinutes, 59);
+          const distance = parseKilometers(values.distanceKm);
+          const calories = parseOptionalInt(values.calories, 20000);
+          if (hours === "invalid" || minutes === "invalid" || ((hours ?? 0) * 60 + (minutes ?? 0)) > 24 * 60) {
+            setError("durationHours", { type: "validate", message: "Duração inválida." });
+            return;
+          }
+          if (distance === "invalid") {
+            setError("distanceKm", { type: "validate", message: "Quilometragem inválida." });
+            return;
+          }
+          if (calories === "invalid") {
+            setError("calories", { type: "validate", message: "Calorias inválidas." });
+            return;
+          }
+          const durationMinutes =
+            hours == null && minutes == null ? null : (hours ?? 0) * 60 + (minutes ?? 0);
+
           rememberMatchSport(values.sport);
           onSubmit({
           sport: values.sport,
@@ -205,6 +232,9 @@ export function MatchForm({
           weaknesses: values.weaknesses,
           opponentStrengths: values.opponentStrengths,
           opponentWeaknesses: values.opponentWeaknesses,
+          durationMinutes,
+          distanceKm: distance,
+          calories,
         });
         },
         () => {
@@ -360,6 +390,24 @@ export function MatchForm({
             </Field>
           </>
         ) : null}
+      </section>
+
+      <section className="grid gap-4 rounded-2xl border bg-card p-4 shadow-xs">
+        <h2 className="text-sm font-semibold">Esforço</h2>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Horas" htmlFor="durationHours" hint="opcional" error={errors.durationHours?.message}>
+            <Input id="durationHours" inputMode="numeric" placeholder="1" {...register("durationHours")} />
+          </Field>
+          <Field label="Minutos" htmlFor="durationMinutes" hint="opcional">
+            <Input id="durationMinutes" inputMode="numeric" placeholder="25" {...register("durationMinutes")} />
+          </Field>
+        </div>
+        <Field label="Km percorridos" htmlFor="distanceKm" hint="opcional" error={errors.distanceKm?.message}>
+          <Input id="distanceKm" inputMode="decimal" placeholder="3,2" {...register("distanceKm")} />
+        </Field>
+        <Field label="Kcal gastas" htmlFor="calories" hint="opcional" error={errors.calories?.message}>
+          <Input id="calories" inputMode="numeric" placeholder="540" {...register("calories")} />
+        </Field>
       </section>
 
       <section className="grid gap-4 rounded-2xl border bg-card p-4 shadow-xs">

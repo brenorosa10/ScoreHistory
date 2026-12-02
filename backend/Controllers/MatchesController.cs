@@ -39,6 +39,9 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         Guid? SecondOpponentId,
         Guid? RacketId,
         Guid? ClientRequestId,
+        int? DurationMinutes,
+        decimal? DistanceKm,
+        int? Calories,
         string? Surface = null,
         bool SurfaceSpecified = false);
 
@@ -65,7 +68,10 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         Guid? RacketId,
         string? RacketName,
         IReadOnlyList<string> OpponentSports,
-        string? Surface);
+        string? Surface,
+        int? DurationMinutes,
+        decimal? DistanceKm,
+        int? Calories);
 
     public sealed record RestoreMatchesRequest(IReadOnlyList<MatchResponse> Matches);
 
@@ -177,6 +183,12 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
             return BadRequest(new { message = prepared.Error });
         }
 
+        var effortError = MatchEffort.Validate(request.DurationMinutes, request.DistanceKm, request.Calories);
+        if (effortError is not null)
+        {
+            return BadRequest(new { message = effortError });
+        }
+
         var opponent = prepared.Opponent!;
         var match = new Match
         {
@@ -199,7 +211,10 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
             Strengths = TrimToNull(request.Strengths),
             Weaknesses = TrimToNull(request.Weaknesses),
             OpponentStrengths = TrimToNull(request.OpponentStrengths),
-            OpponentWeaknesses = TrimToNull(request.OpponentWeaknesses)
+            OpponentWeaknesses = TrimToNull(request.OpponentWeaknesses),
+            DurationMinutes = request.DurationMinutes,
+            DistanceKm = request.DistanceKm,
+            Calories = request.Calories
         };
 
         db.Matches.Add(match);
@@ -250,6 +265,12 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
             return BadRequest(new { message = prepared.Error });
         }
 
+        var effortError = MatchEffort.Validate(request.DurationMinutes, request.DistanceKm, request.Calories);
+        if (effortError is not null)
+        {
+            return BadRequest(new { message = effortError });
+        }
+
         var opponent = prepared.Opponent!;
         match.OpponentId = opponent.Id;
         match.Opponent = opponent;
@@ -272,6 +293,9 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         match.Weaknesses = TrimToNull(request.Weaknesses);
         match.OpponentStrengths = TrimToNull(request.OpponentStrengths);
         match.OpponentWeaknesses = TrimToNull(request.OpponentWeaknesses);
+        match.DurationMinutes = request.DurationMinutes;
+        match.DistanceKm = request.DistanceKm;
+        match.Calories = request.Calories;
 
         await db.SaveChangesAsync(cancellationToken);
         var updated = await MatchQuery().FirstAsync(item => item.Id == match.Id, cancellationToken);
@@ -378,6 +402,9 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
                 Weaknesses = TrimToNull(item.Weaknesses),
                 OpponentStrengths = TrimToNull(item.OpponentStrengths),
                 OpponentWeaknesses = TrimToNull(item.OpponentWeaknesses),
+                DurationMinutes = item.DurationMinutes,
+                DistanceKm = item.DistanceKm,
+                Calories = item.Calories,
             });
         }
 
@@ -533,7 +560,10 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
             match.RacketId,
             match.Racket?.Name,
             Sports.Parse(match.Opponent?.Sports),
-            Surfaces.Effective(match.Surface, match.CourtType));
+            Surfaces.Effective(match.Surface, match.CourtType),
+            match.DurationMinutes,
+            match.DistanceKm,
+            match.Calories);
 
     private static string? TrimToNull(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
