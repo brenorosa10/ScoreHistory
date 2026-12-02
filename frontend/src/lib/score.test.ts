@@ -61,6 +61,14 @@ describe("regulation set scores", () => {
     );
   });
 
+  it("keeps a 7-6 tie-break on the same set and a bracketed super tie-break as its own set", () => {
+    const entries = parseScore("6-4 7-6(7-4) [10-8]");
+    expect(entries).toHaveLength(3);
+    expect(entries[1]).toMatchObject({ kind: "set", home: "7", away: "6", tbHome: "7", tbAway: "4" });
+    expect(entries[2]).toMatchObject({ kind: "tiebreak", home: "10", away: "8" });
+    expect(formatScore(entries)).toBe("6-4 7-6(7-4) [10-8]");
+  });
+
   it("keeps set tie-breaks in parentheses", () => {
     const score = "6-4 7-6(7-4)";
     expect(formatScore(parseScore(score))).toBe(score);

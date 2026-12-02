@@ -752,7 +752,7 @@ export type SetHistoryItem = {
   score: string;
   won: boolean | null;
   sport: string;
-  sets: { label: string; mine: number; theirs: number }[];
+  sets: { label: string; mine: number; theirs: number; tiebreakMine?: number | null; tiebreakTheirs?: number | null }[];
 };
 
 export type OpponentRecord = {

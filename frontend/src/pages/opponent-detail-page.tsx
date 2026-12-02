@@ -176,7 +176,14 @@ export function OpponentDetailPage() {
                   {item.sets.map((set) => (
                     <span key={`${item.matchId}-${set.label}`} className="flex justify-between tabular-nums">
                       <span>{set.label}</span>
-                      <span>{set.mine}-{set.theirs}</span>
+                      <span>
+                        {set.mine}-{set.theirs}
+                        {set.tiebreakMine != null && set.tiebreakTheirs != null ? (
+                          <span className="ml-1 text-xs text-muted-foreground">
+                            ({set.tiebreakMine}-{set.tiebreakTheirs})
+                          </span>
+                        ) : null}
+                      </span>
                     </span>
                   ))}
                 </span>

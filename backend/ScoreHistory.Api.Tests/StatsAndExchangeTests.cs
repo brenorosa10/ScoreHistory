@@ -39,6 +39,20 @@ public class StatsAndExchangeTests
     }
 
     [Fact]
+    public void Set_tiebreak_stays_on_the_set_and_super_tiebreak_is_its_own_set()
+    {
+        var sets = ScoreSets.Parse("6-4 7-6(7-4) [10-8]");
+        Assert.Equal(3, sets.Count);
+        Assert.Equal(("Set 2", 7, 6, 7, 4), (sets[1].Label, sets[1].Mine, sets[1].Theirs, sets[1].TiebreakMine, sets[1].TiebreakTheirs));
+        Assert.Equal(("Tie-break", 10, 8), (sets[2].Label, sets[2].Mine, sets[2].Theirs));
+        Assert.Null(sets[2].TiebreakMine);
+
+        var shorthand = ScoreSets.Parse("7-6(5)");
+        Assert.Single(shorthand);
+        Assert.Equal((7, 6, 7, 5), (shorthand[0].Mine, shorthand[0].Theirs, shorthand[0].TiebreakMine, shorthand[0].TiebreakTheirs));
+    }
+
+    [Fact]
     public void Effective_surface_falls_back_to_court_and_stays_optional()
     {
         Assert.Equal("Saibro", Surfaces.Effective(null, "Saibro"));
