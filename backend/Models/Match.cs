@@ -17,6 +17,9 @@ public sealed class Match
     public string? SecondOpponentName { get; set; }
     public Guid? SecondOpponentId { get; set; }
     public Guid? RacketId { get; set; }
+    public int? DurationMinutes { get; set; }
+    public decimal? DistanceKm { get; set; }
+    public int? Calories { get; set; }
     public string? Notes { get; set; }
     public string? Strengths { get; set; }
     public string? Weaknesses { get; set; }

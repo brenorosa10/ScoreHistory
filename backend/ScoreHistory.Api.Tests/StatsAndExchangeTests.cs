@@ -79,6 +79,20 @@ public class StatsAndExchangeTests
     }
 
     [Fact]
+    public void Import_reads_optional_effort_with_comma_kilometers()
+    {
+        var csv = """
+            data,adversario,placar,resultado,duracao_min,distancia_km,kcal
+            2026-03-01,Ana,6-4,V,85,"3,2",540
+            """;
+        var (ok, issues) = MatchExchange.Validate(MatchExchange.ReadRows(MatchExchange.ParseCsv(csv)), _ => true);
+        Assert.Empty(issues);
+        Assert.Equal(85, ok[0].DurationMinutes);
+        Assert.Equal(3.2m, ok[0].DistanceKm);
+        Assert.Equal(540, ok[0].Calories);
+    }
+
+    [Fact]
     public void Xlsx_roundtrip_keeps_header_and_values()
     {
         var table = new List<string[]>

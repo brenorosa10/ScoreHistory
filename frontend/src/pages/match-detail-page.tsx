@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isNotFoundError } from "@/lib/api";
 import { SportBadge } from "@/components/sport-badge";
-import { formatFullDate, opponentMeta } from "@/lib/format";
+import { formatDuration, formatFullDate, formatKilometers, opponentMeta } from "@/lib/format";
 import { courtApplies, isDoublesSport } from "@/lib/player-sports";
 import { ShareMatchCard } from "@/components/share-match-card";
 import { ColoredScore } from "@/components/colored-score";
@@ -124,6 +124,20 @@ export function MatchDetailPage() {
         <section className="rounded-2xl border bg-card p-4 shadow-xs">
           <ColoredScore score={match.score} className="text-3xl leading-none font-bold" />
         </section>
+
+        {match.durationMinutes != null || match.distanceKm != null || match.calories != null ? (
+          <section className="flex flex-wrap gap-2">
+            {match.durationMinutes != null ? (
+              <span className="rounded-full bg-muted px-3 py-1 text-sm font-medium">{formatDuration(match.durationMinutes)}</span>
+            ) : null}
+            {match.distanceKm != null ? (
+              <span className="rounded-full bg-muted px-3 py-1 text-sm font-medium">{formatKilometers(match.distanceKm)}</span>
+            ) : null}
+            {match.calories != null ? (
+              <span className="rounded-full bg-muted px-3 py-1 text-sm font-medium">{match.calories} kcal</span>
+            ) : null}
+          </section>
+        ) : null}
 
         <ShareMatchCard match={match} />
 

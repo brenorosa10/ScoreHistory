@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   dateInputError,
+  formatDuration,
+  formatKilometers,
   maskMoneyTyping,
   moneyToInput,
   normalizeOpponentName,
+  parseKilometers,
   parseMoney,
   toInitials,
 } from "@/lib/format";
@@ -21,6 +24,18 @@ describe("grapheme initials", () => {
 describe("opponent name normalization", () => {
   it("ignores case and extra whitespace", () => {
     expect(normalizeOpponentName("  Ana   Silva ")).toBe(normalizeOpponentName("ana silva"));
+  });
+});
+
+describe("match effort", () => {
+  it("formats duration, kilometers and accepts a comma", () => {
+    expect(formatDuration(85)).toBe("1h 25min");
+    expect(formatDuration(60)).toBe("1h");
+    expect(formatDuration(25)).toBe("25min");
+    expect(formatKilometers(3.2)).toBe("3,2 km");
+    expect(parseKilometers("3,2")).toBe(3.2);
+    expect(parseKilometers("")).toBeNull();
+    expect(parseKilometers("-1")).toBe("invalid");
   });
 });
 

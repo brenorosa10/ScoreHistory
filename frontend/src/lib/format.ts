@@ -206,6 +206,52 @@ export function toDateInputValue(value: string | null | undefined): string {
   return new Date(new Date(value).getTime() - offset).toISOString().slice(0, 10);
 }
 
+export function formatDuration(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours > 0 && rest > 0) {
+    return `${hours}h ${rest}min`;
+  }
+  if (hours > 0) {
+    return `${hours}h`;
+  }
+  return `${rest}min`;
+}
+
+export function formatKilometers(kilometers: number): string {
+  return `${kilometers.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} km`;
+}
+
+export function parseOptionalInt(raw: string, max: number): number | null | "invalid" {
+  const text = raw.trim();
+  if (!text) {
+    return null;
+  }
+  if (!/^\d+$/.test(text)) {
+    return "invalid";
+  }
+  const value = Number(text);
+  if (value > max) {
+    return "invalid";
+  }
+  return value;
+}
+
+export function parseKilometers(raw: string): number | null | "invalid" {
+  const text = raw.trim().replace(/\s/g, "").replace(/km$/i, "");
+  if (!text) {
+    return null;
+  }
+  if (!/^\d+(?:[.,]\d{1,2})?$/.test(text)) {
+    return "invalid";
+  }
+  const value = Number(text.replace(",", "."));
+  if (value > 9999.99) {
+    return "invalid";
+  }
+  return value;
+}
+
 export function dateInputToIso(value: string): string | null {
   const trimmed = value.trim();
   if (!trimmed) {

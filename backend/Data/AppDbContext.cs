@@ -51,6 +51,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(match => match.CourtType).HasMaxLength(32).IsRequired();
             entity.Property(match => match.Surface).HasMaxLength(32);
             entity.Property(match => match.Sport).HasMaxLength(32).IsRequired();
+            entity.Property(match => match.DistanceKm).HasPrecision(8, 2);
             entity.Property(match => match.PartnerName).HasMaxLength(120);
             entity.Property(match => match.SecondOpponentName).HasMaxLength(120);
             entity.HasIndex(match => new { match.UserId, match.ClientRequestId })

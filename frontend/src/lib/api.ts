@@ -176,6 +176,9 @@ export type MatchRecord = {
   opponentSports?: string[];
   pendingSync?: boolean;
   surface?: string | null;
+  durationMinutes?: number | null;
+  distanceKm?: number | null;
+  calories?: number | null;
 };
 
 export type MatchPayload = {
@@ -198,6 +201,9 @@ export type MatchPayload = {
   clientRequestId?: string;
   surface?: string | null;
   surfaceSpecified?: boolean;
+  durationMinutes?: number | null;
+  distanceKm?: number | null;
+  calories?: number | null;
 };
 
 export const DEFAULT_PAGE_SIZE = 10;
@@ -488,6 +494,9 @@ export async function createMatch(payload: MatchPayload): Promise<MatchRecord> {
       sport: body.sport,
       partnerName: body.partnerName ?? null,
       secondOpponentName: body.secondOpponentName ?? null,
+      durationMinutes: body.durationMinutes ?? null,
+      distanceKm: body.distanceKm ?? null,
+      calories: body.calories ?? null,
       pendingSync: true,
     };
   }
