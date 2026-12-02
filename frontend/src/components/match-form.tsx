@@ -56,6 +56,7 @@ export type MatchFormValues = {
   durationMinutes: string;
   distanceKm: string;
   calories: string;
+  avgHeartRate: string;
 };
 
 type MatchFormProps = {
@@ -125,6 +126,7 @@ export function MatchForm({
       durationMinutes: "",
       distanceKm: "",
       calories: "",
+      avgHeartRate: "",
       ...defaultValues,
     },
   });
@@ -199,6 +201,7 @@ export function MatchForm({
           const minutes = parseOptionalInt(values.durationMinutes, 59);
           const distance = parseKilometers(values.distanceKm);
           const calories = parseOptionalInt(values.calories, 20000);
+          const avgHeartRate = parseOptionalInt(values.avgHeartRate, 250, 30);
           if (hours === "invalid" || minutes === "invalid" || ((hours ?? 0) * 60 + (minutes ?? 0)) > 24 * 60) {
             setError("durationHours", { type: "validate", message: "Duração inválida." });
             return;
@@ -209,6 +212,10 @@ export function MatchForm({
           }
           if (calories === "invalid") {
             setError("calories", { type: "validate", message: "Calorias inválidas." });
+            return;
+          }
+          if (avgHeartRate === "invalid") {
+            setError("avgHeartRate", { type: "validate", message: "Frequência cardíaca inválida." });
             return;
           }
           const durationMinutes =
@@ -235,6 +242,7 @@ export function MatchForm({
           durationMinutes,
           distanceKm: distance,
           calories,
+          avgHeartRate,
         });
         },
         () => {
@@ -407,6 +415,9 @@ export function MatchForm({
         </Field>
         <Field label="Kcal gastas" htmlFor="calories" hint="opcional" error={errors.calories?.message}>
           <Input id="calories" inputMode="numeric" placeholder="540" {...register("calories")} />
+        </Field>
+        <Field label="Frequência cardíaca média" htmlFor="avgHeartRate" hint="opcional, bpm" error={errors.avgHeartRate?.message}>
+          <Input id="avgHeartRate" inputMode="numeric" placeholder="142" {...register("avgHeartRate")} />
         </Field>
       </section>
 

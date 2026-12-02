@@ -42,6 +42,7 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         int? DurationMinutes,
         decimal? DistanceKm,
         int? Calories,
+        int? AvgHeartRate,
         string? Surface = null,
         bool SurfaceSpecified = false);
 
@@ -71,7 +72,8 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         string? Surface,
         int? DurationMinutes,
         decimal? DistanceKm,
-        int? Calories);
+        int? Calories,
+        int? AvgHeartRate);
 
     public sealed record RestoreMatchesRequest(IReadOnlyList<MatchResponse> Matches);
 
@@ -183,7 +185,7 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
             return BadRequest(new { message = prepared.Error });
         }
 
-        var effortError = MatchEffort.Validate(request.DurationMinutes, request.DistanceKm, request.Calories);
+        var effortError = MatchEffort.Validate(request.DurationMinutes, request.DistanceKm, request.Calories, request.AvgHeartRate);
         if (effortError is not null)
         {
             return BadRequest(new { message = effortError });
@@ -214,7 +216,8 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
             OpponentWeaknesses = TrimToNull(request.OpponentWeaknesses),
             DurationMinutes = request.DurationMinutes,
             DistanceKm = request.DistanceKm,
-            Calories = request.Calories
+            Calories = request.Calories,
+            AvgHeartRate = request.AvgHeartRate
         };
 
         db.Matches.Add(match);
@@ -265,7 +268,7 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
             return BadRequest(new { message = prepared.Error });
         }
 
-        var effortError = MatchEffort.Validate(request.DurationMinutes, request.DistanceKm, request.Calories);
+        var effortError = MatchEffort.Validate(request.DurationMinutes, request.DistanceKm, request.Calories, request.AvgHeartRate);
         if (effortError is not null)
         {
             return BadRequest(new { message = effortError });
@@ -296,6 +299,7 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         match.DurationMinutes = request.DurationMinutes;
         match.DistanceKm = request.DistanceKm;
         match.Calories = request.Calories;
+        match.AvgHeartRate = request.AvgHeartRate;
 
         await db.SaveChangesAsync(cancellationToken);
         var updated = await MatchQuery().FirstAsync(item => item.Id == match.Id, cancellationToken);
@@ -405,6 +409,7 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
                 DurationMinutes = item.DurationMinutes,
                 DistanceKm = item.DistanceKm,
                 Calories = item.Calories,
+                AvgHeartRate = item.AvgHeartRate,
             });
         }
 
@@ -563,7 +568,8 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
             Surfaces.Effective(match.Surface, match.CourtType),
             match.DurationMinutes,
             match.DistanceKm,
-            match.Calories);
+            match.Calories,
+            match.AvgHeartRate);
 
     private static string? TrimToNull(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

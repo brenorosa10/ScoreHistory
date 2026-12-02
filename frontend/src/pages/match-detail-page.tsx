@@ -125,7 +125,7 @@ export function MatchDetailPage() {
           <ColoredScore score={match.score} className="text-3xl leading-none font-bold" />
         </section>
 
-        {match.durationMinutes != null || match.distanceKm != null || match.calories != null ? (
+        {match.durationMinutes != null || match.distanceKm != null || match.calories != null || match.avgHeartRate != null ? (
           <section className="flex flex-wrap gap-2">
             {match.durationMinutes != null ? (
               <span className="rounded-full bg-muted px-3 py-1 text-sm font-medium">{formatDuration(match.durationMinutes)}</span>
@@ -135,6 +135,9 @@ export function MatchDetailPage() {
             ) : null}
             {match.calories != null ? (
               <span className="rounded-full bg-muted px-3 py-1 text-sm font-medium">{match.calories} kcal</span>
+            ) : null}
+            {match.avgHeartRate != null ? (
+              <span className="rounded-full bg-muted px-3 py-1 text-sm font-medium">{match.avgHeartRate} bpm</span>
             ) : null}
           </section>
         ) : null}

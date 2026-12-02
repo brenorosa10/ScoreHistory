@@ -93,6 +93,20 @@ public class StatsAndExchangeTests
     }
 
     [Fact]
+    public void Import_reads_optional_heart_rate_and_rejects_out_of_range()
+    {
+        var csv = """
+            data,adversario,placar,resultado,fc_media
+            2026-03-01,Ana,6-4,V,142
+            2026-03-02,Lia,6-4,V,20
+            """;
+        var (ok, issues) = MatchExchange.Validate(MatchExchange.ReadRows(MatchExchange.ParseCsv(csv)), _ => true);
+        Assert.Equal(142, ok[0].AvgHeartRate);
+        Assert.Single(issues);
+        Assert.Equal("Frequência cardíaca inválida.", issues[0].Message);
+    }
+
+    [Fact]
     public void Xlsx_roundtrip_keeps_header_and_values()
     {
         var table = new List<string[]>

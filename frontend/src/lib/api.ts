@@ -179,6 +179,7 @@ export type MatchRecord = {
   durationMinutes?: number | null;
   distanceKm?: number | null;
   calories?: number | null;
+  avgHeartRate?: number | null;
 };
 
 export type MatchPayload = {
@@ -204,6 +205,7 @@ export type MatchPayload = {
   durationMinutes?: number | null;
   distanceKm?: number | null;
   calories?: number | null;
+  avgHeartRate?: number | null;
 };
 
 export const DEFAULT_PAGE_SIZE = 10;
@@ -497,6 +499,7 @@ export async function createMatch(payload: MatchPayload): Promise<MatchRecord> {
       durationMinutes: body.durationMinutes ?? null,
       distanceKm: body.distanceKm ?? null,
       calories: body.calories ?? null,
+      avgHeartRate: body.avgHeartRate ?? null,
       pendingSync: true,
     };
   }
