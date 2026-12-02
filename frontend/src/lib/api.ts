@@ -506,15 +506,6 @@ export async function updateMatch(id: string, payload: MatchPayload): Promise<Ma
   return parseJson(response, "Não foi possível atualizar a partida.");
 }
 
-export async function deleteMatches(ids: string[]): Promise<MatchRecord[]> {
-  const response = await fetch(`${API_URL}/api/matches/bulk-delete`, {
-    method: "POST",
-    headers: authHeaders(),
-    body: JSON.stringify({ ids }),
-  });
-  return parseJson(response, "Não foi possível excluir as partidas.");
-}
-
 export async function restoreMatches(matches: MatchRecord[]): Promise<void> {
   const response = await fetch(`${API_URL}/api/matches/restore`, {
     method: "POST",

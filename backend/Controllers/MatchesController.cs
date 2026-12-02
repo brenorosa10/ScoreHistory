@@ -67,8 +67,6 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         IReadOnlyList<string> OpponentSports,
         string? Surface);
 
-    public sealed record BulkDeleteRequest(IReadOnlyList<Guid> Ids);
-
     public sealed record RestoreMatchesRequest(IReadOnlyList<MatchResponse> Matches);
 
     [HttpGet]
@@ -300,32 +298,6 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         db.Matches.Remove(match);
         await db.SaveChangesAsync(cancellationToken);
         return NoContent();
-    }
-
-    [HttpPost("bulk-delete")]
-    public async Task<ActionResult<IReadOnlyList<MatchResponse>>> BulkDelete(
-        [FromBody] BulkDeleteRequest request,
-        CancellationToken cancellationToken)
-    {
-        var userId = CurrentUser.GetId(User);
-        if (userId is null)
-        {
-            return Unauthorized();
-        }
-
-        var ids = request.Ids?.Distinct().ToArray() ?? [];
-        if (ids.Length == 0)
-        {
-            return BadRequest(new { message = "Selecione ao menos uma partida." });
-        }
-
-        var matches = await MatchQuery()
-            .Where(item => item.UserId == userId && ids.Contains(item.Id))
-            .ToListAsync(cancellationToken);
-        var snapshots = matches.Select(ToResponse).ToList();
-        db.Matches.RemoveRange(matches);
-        await db.SaveChangesAsync(cancellationToken);
-        return Ok(snapshots);
     }
 
     [HttpPost("restore")]
