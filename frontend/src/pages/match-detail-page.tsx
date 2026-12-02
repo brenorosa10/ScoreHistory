@@ -12,6 +12,7 @@ import { SportBadge } from "@/components/sport-badge";
 import { formatFullDate, opponentMeta } from "@/lib/format";
 import { courtApplies, isDoublesSport } from "@/lib/player-sports";
 import { ShareMatchCard } from "@/components/share-match-card";
+import { ColoredScore } from "@/components/colored-score";
 import { resultBannerClass, resultLabel } from "@/lib/match-result";
 import { drawCount } from "@/lib/record";
 import { dashboardHeadToHeadByOpponentQueryOptions, matchQueryOptions } from "@/lib/queries";
@@ -96,7 +97,6 @@ export function MatchDetailPage() {
           <p className="text-sm font-semibold tracking-wide uppercase opacity-80">
             {resultLabel(match.won)}
           </p>
-          <p className="text-4xl leading-none font-bold tabular-nums">{match.score}</p>
           <div className="flex flex-wrap items-center gap-2">
             {match.sport ? <SportBadge sport={match.sport} className="bg-white/20 text-inherit" /> : null}
             {courtApplies(match.sport) && match.courtType ? (
@@ -119,6 +119,10 @@ export function MatchDetailPage() {
               {match.secondOpponentName ? ` · Adversários: ${match.opponentName} e ${match.secondOpponentName}` : ""}
             </p>
           ) : null}
+        </section>
+
+        <section className="rounded-2xl border bg-card p-4 shadow-xs">
+          <ColoredScore score={match.score} className="text-3xl leading-none font-bold" />
         </section>
 
         <ShareMatchCard match={match} />

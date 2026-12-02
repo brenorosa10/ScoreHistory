@@ -14,7 +14,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { LoadingHint } from "@/components/ui/spinner";
 import { DEFAULT_PAGE_SIZE, isNotFoundError, type MatchRecord } from "@/lib/api";
 import { formatMonth, opponentMeta, toInitials } from "@/lib/format";
+import { ColoredScore } from "@/components/colored-score";
 import { drawCount, h2hScore, recordSummary } from "@/lib/record";
+import { setTone, setToneClass } from "@/lib/score";
 import { matchesQueryOptions, opponentQueryOptions, opponentSetsQueryOptions } from "@/lib/queries";
 
 export function OpponentDetailPage() {
@@ -171,15 +173,15 @@ export function OpponentDetailPage() {
                 className="grid gap-2 rounded-2xl border bg-card p-3 text-sm shadow-xs"
               >
                 <span className="text-xs text-muted-foreground">{formatMonth(item.playedAt)} · {item.sport}</span>
-                <span className="font-semibold tabular-nums">{item.score}</span>
+                <ColoredScore score={item.score} className="font-semibold" />
                 <span className="grid gap-1">
                   {item.sets.map((set) => (
                     <span key={`${item.matchId}-${set.label}`} className="flex justify-between tabular-nums">
                       <span>{set.label}</span>
-                      <span>
+                      <span className={setToneClass(setTone(set.mine, set.theirs))}>
                         {set.mine}-{set.theirs}
                         {set.tiebreakMine != null && set.tiebreakTheirs != null ? (
-                          <span className="ml-1 text-xs text-muted-foreground">
+                          <span className="ml-1 text-[0.7em] opacity-80">
                             ({set.tiebreakMine}-{set.tiebreakTheirs})
                           </span>
                         ) : null}
