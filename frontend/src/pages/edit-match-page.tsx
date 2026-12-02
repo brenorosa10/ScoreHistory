@@ -128,5 +128,6 @@ function toFormValues(match: MatchRecord): MatchFormValues {
     distanceKm:
       match.distanceKm == null ? "" : String(match.distanceKm).replace(".", ","),
     calories: match.calories == null ? "" : String(match.calories),
+    avgHeartRate: match.avgHeartRate == null ? "" : String(match.avgHeartRate),
   };
 }

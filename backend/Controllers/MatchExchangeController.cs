@@ -68,7 +68,8 @@ public sealed class MatchExchangeController(AppDbContext db) : ControllerBase
                 row.Notes ?? "",
                 row.DurationMinutes?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
                 row.DistanceKm?.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("pt-BR")) ?? "",
-                row.Calories?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? ""
+                row.Calories?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+                row.AvgHeartRate?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? ""
             ]);
         }
 
@@ -173,7 +174,8 @@ public sealed class MatchExchangeController(AppDbContext db) : ControllerBase
                 Notes = row.Notes,
                 DurationMinutes = row.DurationMinutes,
                 DistanceKm = row.DistanceKm,
-                Calories = row.Calories
+                Calories = row.Calories,
+                AvgHeartRate = row.AvgHeartRate
             });
             created++;
         }
@@ -182,7 +184,7 @@ public sealed class MatchExchangeController(AppDbContext db) : ControllerBase
         return Ok(new ImportResponse(true, created, preview, []));
     }
 
-    private async Task<List<(DateTime PlayedAt, string Opponent, string Score, bool? Won, string Sport, string? Surface, string? Partner, string? Second, string? Notes, int? DurationMinutes, decimal? DistanceKm, int? Calories)>?> LoadRows(
+    private async Task<List<(DateTime PlayedAt, string Opponent, string Score, bool? Won, string Sport, string? Surface, string? Partner, string? Second, string? Notes, int? DurationMinutes, decimal? DistanceKm, int? Calories, int? AvgHeartRate)>?> LoadRows(
         CancellationToken cancellationToken)
     {
         var userId = CurrentUser.GetId(User);
@@ -209,6 +211,7 @@ public sealed class MatchExchangeController(AppDbContext db) : ControllerBase
             match.Notes,
             match.DurationMinutes,
             match.DistanceKm,
-            match.Calories)).ToList();
+            match.Calories,
+            match.AvgHeartRate)).ToList();
     }
 }

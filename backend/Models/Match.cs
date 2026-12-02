@@ -20,6 +20,7 @@ public sealed class Match
     public int? DurationMinutes { get; set; }
     public decimal? DistanceKm { get; set; }
     public int? Calories { get; set; }
+    public int? AvgHeartRate { get; set; }
     public string? Notes { get; set; }
     public string? Strengths { get; set; }
     public string? Weaknesses { get; set; }

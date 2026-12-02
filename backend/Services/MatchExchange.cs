@@ -20,7 +20,8 @@ public static class MatchExchange
         string? Notes,
         string? Duration,
         string? Distance,
-        string? Calories);
+        string? Calories,
+        string? HeartRate);
 
     public sealed record Issue(int Line, string Message);
 
@@ -37,12 +38,13 @@ public static class MatchExchange
         string? Notes,
         int? DurationMinutes,
         decimal? DistanceKm,
-        int? Calories);
+        int? Calories,
+        int? AvgHeartRate);
 
     public const string Header =
-        "data,adversario,placar,resultado,esporte,superficie,parceiro,segundo_adversario,observacoes,duracao_min,distancia_km,kcal";
+        "data,adversario,placar,resultado,esporte,superficie,parceiro,segundo_adversario,observacoes,duracao_min,distancia_km,kcal,fc_media";
 
-    public static string ToCsv(IEnumerable<(DateTime PlayedAt, string Opponent, string Score, bool? Won, string Sport, string? Surface, string? Partner, string? Second, string? Notes, int? DurationMinutes, decimal? DistanceKm, int? Calories)> rows)
+    public static string ToCsv(IEnumerable<(DateTime PlayedAt, string Opponent, string Score, bool? Won, string Sport, string? Surface, string? Partner, string? Second, string? Notes, int? DurationMinutes, decimal? DistanceKm, int? Calories, int? AvgHeartRate)> rows)
     {
         var builder = new StringBuilder();
         builder.Append(Header).Append('\n');
@@ -59,7 +61,8 @@ public static class MatchExchange
             builder.Append(Csv(row.Notes)).Append(',');
             builder.Append(row.DurationMinutes?.ToString(CultureInfo.InvariantCulture) ?? "").Append(',');
             builder.Append(row.DistanceKm?.ToString("0.##", CultureInfo.GetCultureInfo("pt-BR")) ?? "").Append(',');
-            builder.Append(row.Calories?.ToString(CultureInfo.InvariantCulture) ?? "").Append('\n');
+            builder.Append(row.Calories?.ToString(CultureInfo.InvariantCulture) ?? "").Append(',');
+            builder.Append(row.AvgHeartRate?.ToString(CultureInfo.InvariantCulture) ?? "").Append('\n');
         }
 
         return builder.ToString();
@@ -193,7 +196,7 @@ public static class MatchExchange
         var score = Col("placar");
         if (data < 0 || opponent < 0 || score < 0)
         {
-            return [new Row(1, null, null, null, null, null, null, null, null, null, null, null, null)];
+            return [new Row(1, null, null, null, null, null, null, null, null, null, null, null, null, null)];
         }
 
         var result = Col("resultado");
@@ -205,6 +208,7 @@ public static class MatchExchange
         var duration = Col("duracao_min");
         var distance = Col("distancia_km");
         var calories = Col("kcal");
+        var heartRate = Col("fc_media");
         string? Cell(string[] cells, int index) => index >= 0 && index < cells.Length ? cells[index] : null;
 
         var rows = new List<Row>();
@@ -229,7 +233,8 @@ public static class MatchExchange
                 Cell(cells, notes),
                 Cell(cells, duration),
                 Cell(cells, distance),
-                Cell(cells, calories)));
+                Cell(cells, calories),
+                Cell(cells, heartRate)));
         }
 
         return rows;
@@ -297,6 +302,12 @@ public static class MatchExchange
                 continue;
             }
 
+            if (!MatchEffort.TryHeartRate(row.HeartRate, out var heartRate, out var heartRateError))
+            {
+                issues.Add(new Issue(row.Line, heartRateError!));
+                continue;
+            }
+
             var score = (row.Score ?? "").Trim();
             var scoreError = ScoreRules.Validate(score, won, sport);
             if (scoreError is not null)
@@ -318,7 +329,8 @@ public static class MatchExchange
                 EmptyToNull(row.Notes),
                 duration,
                 distance,
-                calories));
+                calories,
+                heartRate));
         }
 
         return (ok, issues);

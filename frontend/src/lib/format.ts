@@ -222,7 +222,7 @@ export function formatKilometers(kilometers: number): string {
   return `${kilometers.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} km`;
 }
 
-export function parseOptionalInt(raw: string, max: number): number | null | "invalid" {
+export function parseOptionalInt(raw: string, max: number, min = 0): number | null | "invalid" {
   const text = raw.trim();
   if (!text) {
     return null;
@@ -231,7 +231,7 @@ export function parseOptionalInt(raw: string, max: number): number | null | "inv
     return "invalid";
   }
   const value = Number(text);
-  if (value > max) {
+  if (value < min || value > max) {
     return "invalid";
   }
   return value;

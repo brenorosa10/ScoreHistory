@@ -238,6 +238,7 @@ static async Task EnsureSchemaAsync(IServiceProvider services)
             ALTER TABLE matches ADD COLUMN IF NOT EXISTS "DurationMinutes" integer;
             ALTER TABLE matches ADD COLUMN IF NOT EXISTS "DistanceKm" numeric(8,2);
             ALTER TABLE matches ADD COLUMN IF NOT EXISTS "Calories" integer;
+            ALTER TABLE matches ADD COLUMN IF NOT EXISTS "AvgHeartRate" integer;
 
             CREATE TABLE IF NOT EXISTS goals (
                 "Id" uuid NOT NULL,

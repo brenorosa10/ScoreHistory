@@ -7,8 +7,10 @@ public static class MatchEffort
     public const int MaxMinutes = 24 * 60;
     public const decimal MaxKm = 9999.99m;
     public const int MaxCalories = 20000;
+    public const int MinHeartRate = 30;
+    public const int MaxHeartRate = 250;
 
-    public static string? Validate(int? minutes, decimal? kilometers, int? calories)
+    public static string? Validate(int? minutes, decimal? kilometers, int? calories, int? heartRate = null)
     {
         if (minutes is < 0 or > MaxMinutes)
         {
@@ -23,6 +25,11 @@ public static class MatchEffort
         if (calories is < 0 or > MaxCalories)
         {
             return "Calorias inválidas.";
+        }
+
+        if (heartRate is < MinHeartRate or > MaxHeartRate)
+        {
+            return "Frequência cardíaca inválida.";
         }
 
         return null;
@@ -123,6 +130,32 @@ public static class MatchEffort
         }
 
         calories = value;
+        return true;
+    }
+
+    public static bool TryHeartRate(string? raw, out int? heartRate, out string? error)
+    {
+        heartRate = null;
+        error = null;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return true;
+        }
+
+        var text = raw.Trim().Replace("bpm", "", StringComparison.OrdinalIgnoreCase).Trim();
+        if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value))
+        {
+            error = "Frequência cardíaca inválida.";
+            return false;
+        }
+
+        error = Validate(null, null, null, value);
+        if (error is not null)
+        {
+            return false;
+        }
+
+        heartRate = value;
         return true;
     }
 }

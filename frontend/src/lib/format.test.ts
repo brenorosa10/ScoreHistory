@@ -8,6 +8,7 @@ import {
   normalizeOpponentName,
   parseKilometers,
   parseMoney,
+  parseOptionalInt,
   toInitials,
 } from "@/lib/format";
 
@@ -36,6 +37,9 @@ describe("match effort", () => {
     expect(parseKilometers("3,2")).toBe(3.2);
     expect(parseKilometers("")).toBeNull();
     expect(parseKilometers("-1")).toBe("invalid");
+    expect(parseOptionalInt("142", 250, 30)).toBe(142);
+    expect(parseOptionalInt("20", 250, 30)).toBe("invalid");
+    expect(parseOptionalInt("", 250, 30)).toBeNull();
   });
 });
 
