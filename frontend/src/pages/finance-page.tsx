@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2, Wallet } from "lucide-react";
 import { useState } from "react";
 import { useExpenseSheet } from "@/components/expense-sheet";
+import { RecurringBillsSection } from "@/components/recurring-bills";
 import { PageHeader } from "@/components/page-header";
 import { MoneyInput } from "@/components/money-input";
 import { Button } from "@/components/ui/button";
@@ -114,6 +115,8 @@ export function FinancePage() {
             </div>
           )}
         </section>
+
+        <RecurringBillsSection />
 
         {finance && (lessonDue || clubDue) ? (
           <button

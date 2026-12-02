@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ChevronRight, Flame, History, Plus, Swords, Trophy, Users } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { EquipmentStatus } from "@/components/equipment-status";
+import { RecurringReminders } from "@/components/recurring-bills";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SportBadge } from "@/components/sport-badge";
@@ -96,6 +97,8 @@ export function HomePage() {
                 </div>
               ) : null}
             </section>
+
+            <RecurringReminders compact />
 
             <section className="grid grid-cols-3 gap-2">
               <QuickAction to="/partidas/nova" icon={Plus} label="Nova partida" primary />

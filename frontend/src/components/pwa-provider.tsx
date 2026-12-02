@@ -1,5 +1,6 @@
 import { Download } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { registerSW } from "virtual:pwa-register";
 import { BrandMark } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -18,8 +19,20 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
   );
   const [dialogOpen, setDialogOpen] = useState(false);
   const [showManualHelp, setShowManualHelp] = useState(false);
+  const [updateReady, setUpdateReady] = useState(false);
+  const [applyUpdate, setApplyUpdate] = useState<((reload?: boolean) => Promise<void>) | null>(null);
   const isIos = typeof window === "undefined" ? false : isIosDevice();
   const usesManualInstall = isIos || (!deferredPrompt && showManualHelp);
+
+  useEffect(() => {
+    const update = registerSW({
+      immediate: true,
+      onNeedRefresh() {
+        setUpdateReady(true);
+      },
+    });
+    setApplyUpdate(() => update);
+  }, []);
 
   useEffect(() => {
     function onBeforeInstall(event: BeforeInstallPromptEvent) {
@@ -91,6 +104,21 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
   return (
     <PwaInstallContext.Provider value={value}>
       {children}
+      {updateReady ? (
+        <div className="fixed inset-x-0 bottom-24 z-50 mx-auto flex max-w-md items-center justify-between gap-3 px-4">
+          <div className="flex flex-1 items-center justify-between gap-3 rounded-2xl border bg-card px-3 py-3 shadow-lg">
+            <p className="text-sm font-medium">Nova versão disponível</p>
+            <Button
+              size="sm"
+              onClick={() => {
+                void applyUpdate?.(true);
+              }}
+            >
+              Atualizar
+            </Button>
+          </div>
+        </div>
+      ) : null}
       <Dialog
         open={dialogOpen && !isInstalled}
         title="Instalar o ScoreHistory"

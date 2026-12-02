@@ -14,6 +14,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<BallCan> BallCans => Set<BallCan>();
     public DbSet<BallOpening> BallOpenings => Set<BallOpening>();
     public DbSet<Expense> Expenses => Set<Expense>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+    public DbSet<RecurringBill> RecurringBills => Set<RecurringBill>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -49,6 +51,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(match => match.Sport).HasMaxLength(32).IsRequired();
             entity.Property(match => match.PartnerName).HasMaxLength(120);
             entity.Property(match => match.SecondOpponentName).HasMaxLength(120);
+            entity.HasIndex(match => new { match.UserId, match.ClientRequestId })
+                .IsUnique()
+                .HasFilter("\"ClientRequestId\" IS NOT NULL");
             entity.HasOne(match => match.Opponent)
                 .WithMany()
                 .HasForeignKey(match => match.OpponentId)
@@ -173,6 +178,32 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 .WithMany()
                 .HasForeignKey(expense => expense.BallOpeningId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<PasswordResetToken>(entity =>
+        {
+            entity.ToTable("password_reset_tokens");
+            entity.HasKey(token => token.Id);
+            entity.HasIndex(token => token.TokenHash).IsUnique();
+            entity.Property(token => token.TokenHash).HasMaxLength(64).IsRequired();
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(token => token.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<RecurringBill>(entity =>
+        {
+            entity.ToTable("recurring_bills");
+            entity.HasKey(bill => bill.Id);
+            entity.HasIndex(bill => bill.UserId);
+            entity.Property(bill => bill.Label).HasMaxLength(120).IsRequired();
+            entity.Property(bill => bill.Category).HasMaxLength(32).IsRequired();
+            entity.Property(bill => bill.Amount).HasPrecision(10, 2);
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(bill => bill.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

@@ -29,6 +29,10 @@ if (string.IsNullOrWhiteSpace(connectionString))
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<UserStore>();
 builder.Services.AddSingleton<JwtTokenService>();
+builder.Services.AddSingleton(new ForgotPasswordLimiter());
+var smtp = builder.Configuration.GetSection(SmtpOptions.SectionName).Get<SmtpOptions>() ?? new SmtpOptions();
+builder.Services.AddSingleton(smtp);
+builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 
 var jwtSection = builder.Configuration.GetSection(JwtOptions.SectionName);
 builder.Services.Configure<JwtOptions>(jwtSection);
@@ -276,6 +280,37 @@ static async Task EnsureSchemaAsync(IServiceProvider services)
             CREATE INDEX IF NOT EXISTS "IX_expenses_UserId" ON expenses ("UserId");
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_expenses_RacketServiceId" ON expenses ("RacketServiceId") WHERE "RacketServiceId" IS NOT NULL;
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_expenses_BallOpeningId" ON expenses ("BallOpeningId") WHERE "BallOpeningId" IS NOT NULL;
+
+            ALTER TABLE matches ADD COLUMN IF NOT EXISTS "ClientRequestId" uuid;
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_matches_User_ClientRequestId"
+                ON matches ("UserId", "ClientRequestId") WHERE "ClientRequestId" IS NOT NULL;
+
+            CREATE TABLE IF NOT EXISTS password_reset_tokens (
+                "Id" uuid NOT NULL,
+                "UserId" uuid NOT NULL,
+                "TokenHash" character varying(64) NOT NULL,
+                "ExpiresAtUtc" timestamp with time zone NOT NULL,
+                "UsedAtUtc" timestamp with time zone,
+                "CreatedAtUtc" timestamp with time zone NOT NULL,
+                CONSTRAINT "PK_password_reset_tokens" PRIMARY KEY ("Id"),
+                CONSTRAINT "FK_password_reset_tokens_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_password_reset_tokens_TokenHash" ON password_reset_tokens ("TokenHash");
+
+            CREATE TABLE IF NOT EXISTS recurring_bills (
+                "Id" uuid NOT NULL,
+                "UserId" uuid NOT NULL,
+                "Label" character varying(120) NOT NULL,
+                "Category" character varying(32) NOT NULL,
+                "Amount" numeric(10,2) NOT NULL,
+                "DueDay" integer NOT NULL,
+                "Active" boolean NOT NULL DEFAULT true,
+                "LastPaidYear" integer,
+                "LastPaidMonth" integer,
+                CONSTRAINT "PK_recurring_bills" PRIMARY KEY ("Id"),
+                CONSTRAINT "FK_recurring_bills_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS "IX_recurring_bills_UserId" ON recurring_bills ("UserId");
 
             INSERT INTO ball_cans ("Id", "UserId", "Name", "CanPrice", "LastOpenedAt", "SortOrder")
             SELECT gen_random_uuid(), finance."UserId", finance."BallName", finance."BallCanPrice", finance."LastBallCanOpenedAt", 0

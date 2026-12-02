@@ -20,6 +20,8 @@ import { NewOpponentPage } from "@/pages/new-opponent-page";
 import { OpponentDetailPage } from "@/pages/opponent-detail-page";
 import { OpponentsPage } from "@/pages/opponents-page";
 import { FinancePage } from "@/pages/finance-page";
+import { ForgotPasswordPage } from "@/pages/forgot-password-page";
+import { ResetPasswordPage } from "@/pages/reset-password-page";
 import { ProfilePage } from "@/pages/profile-page";
 import { NotFoundPage } from "@/pages/not-found-page";
 import { RegisterPage } from "@/pages/register-page";
@@ -37,10 +39,15 @@ async function ensureSession(queryClient: QueryClient) {
     return null;
   }
 
+  const cached = queryClient.getQueryData(meQueryOptions().queryKey);
+  if (typeof navigator !== "undefined" && navigator.onLine === false && cached) {
+    return cached;
+  }
+
   try {
     return await queryClient.ensureQueryData(meQueryOptions());
   } catch {
-    return null;
+    return cached ?? null;
   }
 }
 
@@ -204,6 +211,21 @@ const loginRoute = createRoute({
   component: LoginPage,
 });
 
+const forgotRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/esqueci-senha",
+  component: ForgotPasswordPage,
+});
+
+const resetRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/redefinir-senha",
+  validateSearch: (search: Record<string, unknown>): { token: string } => ({
+    token: typeof search.token === "string" ? search.token : "",
+  }),
+  component: ResetPasswordPage,
+});
+
 const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/cadastro",
@@ -234,6 +256,8 @@ const routeTree = rootRoute.addChildren([
     editMatchRoute,
   ]),
   loginRoute,
+  forgotRoute,
+  resetRoute,
   registerRoute,
 ]);
 

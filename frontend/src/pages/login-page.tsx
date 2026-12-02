@@ -75,6 +75,7 @@ export function LoginPage() {
           />
         </Field>
 
+        <div className="grid gap-2">
         <Field label="Senha" htmlFor="password" error={errors.password?.message}>
           <PasswordInput
             id="password"
@@ -84,6 +85,10 @@ export function LoginPage() {
             {...register("password", { required: "Informe a senha." })}
           />
         </Field>
+        <Link to="/esqueci-senha" className="justify-self-end text-sm font-medium text-primary underline-offset-4 hover:underline">
+          Esqueci minha senha
+        </Link>
+        </div>
 
         {mutation.isError ? (
           <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">

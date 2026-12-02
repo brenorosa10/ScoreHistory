@@ -12,6 +12,13 @@ services:
       Jwt__Issuer: ${Jwt__Issuer:-ScoreHistory}
       Jwt__Audience: ${Jwt__Audience:-ScoreHistory}
       Cors__Origins: ${Cors__Origins:-http://localhost}
+      Smtp__Host: ${Smtp__Host:-}
+      Smtp__Port: ${Smtp__Port:-587}
+      Smtp__User: ${Smtp__User:-}
+      Smtp__Password: ${Smtp__Password:-}
+      Smtp__From: ${Smtp__From:-}
+      Smtp__EnableSsl: ${Smtp__EnableSsl:-true}
+      App__PublicUrl: ${App__PublicUrl:-http://localhost}
     expose:
       - "8080"
     networks:
