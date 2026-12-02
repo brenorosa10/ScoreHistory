@@ -106,6 +106,15 @@ export function HomePage() {
               <QuickAction to="/adversarios" icon={Swords} label="Adversários" />
             </section>
 
+            <section className="grid grid-cols-2 gap-2">
+              <Link to="/estatisticas" className="rounded-2xl border bg-card p-4 text-sm font-medium shadow-xs">
+                Estatísticas
+              </Link>
+              <Link to="/metas" className="rounded-2xl border bg-card p-4 text-sm font-medium shadow-xs">
+                Metas
+              </Link>
+            </section>
+
             <section className="grid gap-3">
               <SectionTitle title="Última partida" to={latest ? "/historico" : undefined} />
 

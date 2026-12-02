@@ -12,6 +12,10 @@ import {
   getOpponent,
   getRacket,
   getStoredToken,
+  getGoals,
+  getOpponentSets,
+  getRecordBoard,
+  getStats,
   listMatches,
   listOpponents,
   listRackets,
@@ -20,6 +24,7 @@ import {
   storeToken,
   type ListMatchesParams,
   type ListOpponentsParams,
+  type StatsQuery,
 } from "@/lib/api";
 
 export const meQueryKey = ["auth", "me"] as const;
@@ -30,6 +35,8 @@ export const racketsQueryKey = ["rackets"] as const;
 export const financeQueryKey = ["finance"] as const;
 export const expensesQueryKey = ["expenses"] as const;
 export const recurringQueryKey = ["finance", "recurring"] as const;
+export const statsQueryKey = ["stats"] as const;
+export const goalsQueryKey = ["goals"] as const;
 
 export const meQueryOptions = () =>
   queryOptions({
@@ -133,4 +140,28 @@ export const recurringQueryOptions = () =>
   queryOptions({
     queryKey: recurringQueryKey,
     queryFn: listRecurringBills,
+  });
+
+export const statsQueryOptions = (params: StatsQuery) =>
+  queryOptions({
+    queryKey: [...statsQueryKey, params] as const,
+    queryFn: () => getStats(params),
+  });
+
+export const opponentSetsQueryOptions = (opponentId: string) =>
+  queryOptions({
+    queryKey: [...statsQueryKey, "sets", opponentId] as const,
+    queryFn: () => getOpponentSets(opponentId),
+  });
+
+export const recordBoardQueryOptions = () =>
+  queryOptions({
+    queryKey: [...statsQueryKey, "records"] as const,
+    queryFn: getRecordBoard,
+  });
+
+export const goalsQueryOptions = () =>
+  queryOptions({
+    queryKey: goalsQueryKey,
+    queryFn: getGoals,
   });

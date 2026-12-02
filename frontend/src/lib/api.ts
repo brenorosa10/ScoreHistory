@@ -175,6 +175,7 @@ export type MatchRecord = {
   racketName?: string | null;
   opponentSports?: string[];
   pendingSync?: boolean;
+  surface?: string | null;
 };
 
 export type MatchPayload = {
@@ -195,6 +196,8 @@ export type MatchPayload = {
   secondOpponentId?: string | null;
   racketId?: string | null;
   clientRequestId?: string;
+  surface?: string | null;
+  surfaceSpecified?: boolean;
 };
 
 export const DEFAULT_PAGE_SIZE = 10;
@@ -719,6 +722,175 @@ export async function createReplacement(payload: ReplacementPayload): Promise<Ex
     body: JSON.stringify(payload),
   });
   return parseJson(response, "Não foi possível registrar a troca.");
+}
+
+export type StatsResponse = {
+  played: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  winRate: number;
+  series: { label: string; at: string; played: number; wins: number; losses: number; draws: number; winRate: number }[];
+};
+
+export type StatsQuery = {
+  period?: "month" | "year" | "range";
+  from?: string;
+  to?: string;
+  sport?: string;
+  surface?: string;
+};
+
+export async function getStats(params: StatsQuery = {}): Promise<StatsResponse> {
+  const response = await fetch(
+    `${API_URL}/api/stats${toQuery({
+      period: params.period,
+      from: params.from,
+      to: params.to,
+      sport: params.sport,
+      surface: params.surface,
+    })}`,
+    { headers: authHeaders() },
+  );
+  return parseJson(response, "Não foi possível carregar as estatísticas.");
+}
+
+export type SetHistoryItem = {
+  matchId: string;
+  playedAt: string;
+  score: string;
+  won: boolean | null;
+  sport: string;
+  sets: { label: string; mine: number; theirs: number }[];
+};
+
+export async function getOpponentSets(opponentId: string): Promise<SetHistoryItem[]> {
+  const response = await fetch(`${API_URL}/api/stats/opponent/${opponentId}/sets`, { headers: authHeaders() });
+  return parseJson(response, "Não foi possível carregar o histórico de sets.");
+}
+
+export type OpponentRecord = {
+  opponentId: string;
+  name: string;
+  played: number;
+  wins: number;
+  losses: number;
+  draws: number;
+};
+
+export type RecordBoard = {
+  mostWins: OpponentRecord[];
+  mostLosses: OpponentRecord[];
+};
+
+export async function getRecordBoard(): Promise<RecordBoard> {
+  const response = await fetch(`${API_URL}/api/stats/records`, { headers: authHeaders() });
+  return parseJson(response, "Não foi possível carregar os confrontos.");
+}
+
+export type GoalItem = {
+  id: string;
+  title: string;
+  metric: "matches" | "wins";
+  target: number;
+  period: "month" | "year" | "all";
+  progress: number;
+  done: boolean;
+};
+
+export type AchievementItem = {
+  id: string;
+  title: string;
+  description: string;
+  unlocked: boolean;
+  progress: number;
+  target: number;
+};
+
+export async function getGoals(): Promise<{ goals: GoalItem[]; achievements: AchievementItem[] }> {
+  const response = await fetch(`${API_URL}/api/goals`, { headers: authHeaders() });
+  return parseJson(response, "Não foi possível carregar as metas.");
+}
+
+export async function createGoal(payload: {
+  title?: string;
+  metric: "matches" | "wins";
+  target: number;
+  period: "month" | "year" | "all";
+}): Promise<GoalItem> {
+  const response = await fetch(`${API_URL}/api/goals`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return parseJson(response, "Não foi possível criar a meta.");
+}
+
+export async function deleteGoal(id: string): Promise<void> {
+  const response = await fetch(`${API_URL}/api/goals/${id}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+  if (!response.ok) {
+    throw new ApiError(await readError(response, "Não foi possível excluir a meta."), response.status);
+  }
+}
+
+export type ImportPreview = {
+  committed: boolean;
+  created: number;
+  rows: {
+    line: number;
+    opponentName: string;
+    opponentWillBeCreated: boolean;
+    playedAt: string;
+    score: string;
+    result: string | null;
+    sport: string;
+    surface: string | null;
+  }[];
+  issues: { line: number; message: string }[];
+};
+
+export async function previewMatchImport(file: File): Promise<ImportPreview> {
+  const body = new FormData();
+  body.append("file", file);
+  const token = getStoredToken();
+  const response = await fetch(`${API_URL}/api/matches/import`, {
+    method: "POST",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body,
+  });
+  return parseJson(response, "Não foi possível ler o arquivo.");
+}
+
+export async function commitMatchImport(file: File): Promise<ImportPreview> {
+  const body = new FormData();
+  body.append("file", file);
+  const token = getStoredToken();
+  const response = await fetch(`${API_URL}/api/matches/import?commit=true`, {
+    method: "POST",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body,
+  });
+  return parseJson(response, "Não foi possível importar as partidas.");
+}
+
+export async function downloadMatchExport(kind: "csv" | "xlsx"): Promise<void> {
+  const token = getStoredToken();
+  const response = await fetch(`${API_URL}/api/matches/export.${kind}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) {
+    throw new ApiError(await readError(response, "Não foi possível exportar as partidas."), response.status);
+  }
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = kind === "csv" ? "partidas.csv" : "partidas.xlsx";
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 export async function launchFees(payload: {
