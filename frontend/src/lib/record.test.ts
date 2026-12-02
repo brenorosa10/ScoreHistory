@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drawCount, h2hScore, recordSummary, winRatePercent } from "@/lib/record";
+import { drawCount, h2hScore, h2hTone, recordSummary, winRatePercent } from "@/lib/record";
 
 describe("win rate and draws", () => {
   it("excludes draws from the percentage and names them in the record", () => {
@@ -19,6 +19,13 @@ describe("win rate and draws", () => {
     expect(winRatePercent(0, 0)).toBe(0);
     expect(recordSummary(2, 0, 1)).toBe("2 vitórias · 1 derrota");
     expect(h2hScore(2, 0, 0)).toBe("2-0");
+  });
+
+  it("colors the head to head from wins and losses", () => {
+    expect(h2hTone(3, 1, 4)).toBe("ahead");
+    expect(h2hTone(1, 1, 2)).toBe("tied");
+    expect(h2hTone(0, 2, 2)).toBe("behind");
+    expect(h2hTone(0, 0, 0)).toBe("none");
   });
 
   it("rounds halves away from zero", () => {

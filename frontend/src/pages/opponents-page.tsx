@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ChevronRight, Pencil, Plus, Search, Users } from "lucide-react";
+import { ChevronRight, Plus, Search, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
@@ -16,7 +16,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { DEFAULT_PAGE_SIZE } from "@/lib/api";
 import { opponentMeta, toInitials } from "@/lib/format";
 import { sportsOrTennis } from "@/lib/player-sports";
-import { drawCount, h2hScore } from "@/lib/record";
+import { drawCount, h2hScore, h2hTone } from "@/lib/record";
 import { meQueryOptions, opponentsQueryOptions } from "@/lib/queries";
 
 export function OpponentsPage() {
@@ -159,40 +159,24 @@ export function OpponentsPage() {
                     }
                   }}
                 >
-                  <div className="flex min-w-0 flex-wrap items-center gap-3">
+                  <div className="flex min-w-0 items-start gap-3">
                     <span className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">
                       {toInitials(opponent.name)}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">{opponent.name}</p>
+                      <div className="flex min-w-0 items-start gap-2">
+                        <p className="min-w-0 flex-1 font-medium leading-snug break-words line-clamp-2">
+                          {opponent.name}
+                        </p>
+                        <div className="flex shrink-0 items-center gap-1 pt-0.5">
+                          <H2HBadge played={played} wins={wins} losses={losses} draws={draws} />
+                          <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+                        </div>
+                      </div>
                       <p className="text-xs text-muted-foreground">
                         {opponentMeta(opponent.handedness, opponent.class)}
                       </p>
                       <SportBadges sports={opponent.sports} className="mt-1" />
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      {played > 0 ? (
-                        <Badge
-                          variant="outline"
-                          className="whitespace-normal"
-                          aria-label={h2hScore(wins, losses, draws)}
-                        >
-                          H2H {h2hScore(wins, losses, draws)}
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline">Sem jogos</Badge>
-                      )}
-                      <Button asChild variant="outline" size="sm">
-                        <Link
-                          to="/adversarios/$opponentId/editar"
-                          params={{ opponentId: opponent.id }}
-                          onClick={(event) => event.stopPropagation()}
-                        >
-                          <Pencil />
-                          Editar
-                        </Link>
-                      </Button>
-                      <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
                     </div>
                   </div>
 
@@ -234,5 +218,29 @@ export function OpponentsPage() {
         )}
       </main>
     </>
+  );
+}
+
+function H2HBadge({
+  played,
+  wins,
+  losses,
+  draws,
+}: {
+  played: number;
+  wins: number;
+  losses: number;
+  draws: number;
+}) {
+  const tone = h2hTone(wins, losses, played);
+  if (tone === "none") {
+    return <Badge variant="outline">Sem jogos</Badge>;
+  }
+
+  const variant = tone === "ahead" ? "win" : tone === "behind" ? "loss" : "tied";
+  return (
+    <Badge variant={variant} aria-label={`H2H ${h2hScore(wins, losses, draws)}`}>
+      {h2hScore(wins, losses, draws)}
+    </Badge>
   );
 }
