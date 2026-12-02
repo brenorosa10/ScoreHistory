@@ -760,25 +760,6 @@ export async function getOpponentSets(opponentId: string): Promise<SetHistoryIte
   return parseJson(response, "Não foi possível carregar o histórico de sets.");
 }
 
-export type OpponentRecord = {
-  opponentId: string;
-  name: string;
-  played: number;
-  wins: number;
-  losses: number;
-  draws: number;
-};
-
-export type RecordBoard = {
-  mostWins: OpponentRecord[];
-  mostLosses: OpponentRecord[];
-};
-
-export async function getRecordBoard(): Promise<RecordBoard> {
-  const response = await fetch(`${API_URL}/api/stats/records`, { headers: authHeaders() });
-  return parseJson(response, "Não foi possível carregar os confrontos.");
-}
-
 export type GoalItem = {
   id: string;
   title: string;

@@ -34,10 +34,6 @@ public sealed class StatsController(AppDbContext db) : ControllerBase
         string Sport,
         IReadOnlyList<SetLine> Sets);
 
-    public sealed record OpponentRecord(Guid OpponentId, string Name, int Played, int Wins, int Losses, int Draws);
-
-    public sealed record RecordBoard(IReadOnlyList<OpponentRecord> MostWins, IReadOnlyList<OpponentRecord> MostLosses);
-
     [HttpGet]
     public async Task<ActionResult<StatsResponse>> Get(
         [FromQuery] string? period,
@@ -126,45 +122,6 @@ public sealed class StatsController(AppDbContext db) : ControllerBase
             match.Won,
             string.IsNullOrWhiteSpace(match.Sport) ? Sports.Tennis : match.Sport,
             ScoreSets.Parse(match.Score).Select(set => new SetLine(set.Label, set.Mine, set.Theirs)).ToList())).ToList());
-    }
-
-    [HttpGet("records")]
-    public async Task<ActionResult<RecordBoard>> Records(CancellationToken cancellationToken)
-    {
-        var userId = CurrentUser.GetId(User);
-        if (userId is null)
-        {
-            return Unauthorized();
-        }
-
-        var flat = await db.Matches
-            .Where(match => match.UserId == userId)
-            .Select(match => new { match.OpponentId, Name = match.Opponent!.Name, match.Won })
-            .ToListAsync(cancellationToken);
-        var grouped = flat
-            .GroupBy(match => new { match.OpponentId, match.Name })
-            .Select(group => new OpponentRecord(
-                group.Key.OpponentId,
-                group.Key.Name,
-                group.Count(),
-                group.Count(match => match.Won == true),
-                group.Count(match => match.Won == false),
-                group.Count(match => match.Won == null)))
-            .ToList();
-
-        var wins = grouped
-            .Where(item => item.Wins > 0)
-            .OrderByDescending(item => item.Wins)
-            .ThenByDescending(item => item.Wins - item.Losses)
-            .Take(5)
-            .ToList();
-        var losses = grouped
-            .Where(item => item.Losses > 0)
-            .OrderByDescending(item => item.Losses)
-            .ThenBy(item => item.Wins - item.Losses)
-            .Take(5)
-            .ToList();
-        return Ok(new RecordBoard(wins, losses));
     }
 
     public static (DateTime Start, DateTime End) ResolveWindow(string? period, DateTime? from, DateTime? to)
