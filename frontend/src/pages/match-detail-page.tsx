@@ -11,6 +11,7 @@ import { isNotFoundError } from "@/lib/api";
 import { SportBadge } from "@/components/sport-badge";
 import { formatFullDate, opponentMeta } from "@/lib/format";
 import { courtApplies, isDoublesSport } from "@/lib/player-sports";
+import { ShareMatchCard } from "@/components/share-match-card";
 import { resultBannerClass, resultLabel } from "@/lib/match-result";
 import { drawCount } from "@/lib/record";
 import { dashboardHeadToHeadByOpponentQueryOptions, matchQueryOptions } from "@/lib/queries";
@@ -119,6 +120,8 @@ export function MatchDetailPage() {
             </p>
           ) : null}
         </section>
+
+        <ShareMatchCard match={match} />
 
         <section className="rounded-2xl border bg-card p-0 shadow-xs">
           {h2hPending ? (

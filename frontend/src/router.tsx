@@ -12,7 +12,9 @@ import { meQueryOptions } from "@/lib/queries";
 import { EditMatchPage } from "@/pages/edit-match-page";
 import { EditOpponentPage } from "@/pages/edit-opponent-page";
 import { HomePage } from "@/pages/home-page";
+import { GoalsPage } from "@/pages/goals-page";
 import { HistoryPage } from "@/pages/history-page";
+import { ImportMatchesPage } from "@/pages/import-matches-page";
 import { LoginPage } from "@/pages/login-page";
 import { MatchDetailPage } from "@/pages/match-detail-page";
 import { NewMatchPage } from "@/pages/new-match-page";
@@ -26,6 +28,7 @@ import { ProfilePage } from "@/pages/profile-page";
 import { NotFoundPage } from "@/pages/not-found-page";
 import { RegisterPage } from "@/pages/register-page";
 import { SportsOnboardingPage } from "@/pages/sports-onboarding-page";
+import { StatsPage } from "@/pages/stats-page";
 import { NewRacketPage } from "@/pages/new-racket-page";
 import { EditRacketPage } from "@/pages/edit-racket-page";
 
@@ -107,6 +110,24 @@ const historyRoute = createRoute({
     return next;
   },
   component: HistoryPage,
+});
+
+const statsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/estatisticas",
+  component: StatsPage,
+});
+
+const goalsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/metas",
+  component: GoalsPage,
+});
+
+const importMatchesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/partidas/importar",
+  component: ImportMatchesPage,
 });
 
 const financeRoute = createRoute({
@@ -243,6 +264,9 @@ const routeTree = rootRoute.addChildren([
     sportsRoute,
     indexRoute,
     historyRoute,
+    statsRoute,
+    goalsRoute,
+    importMatchesRoute,
     financeRoute,
     profileRoute,
     newRacketRoute,

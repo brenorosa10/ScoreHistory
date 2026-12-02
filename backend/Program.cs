@@ -234,6 +234,20 @@ static async Task EnsureSchemaAsync(IServiceProvider services)
             CREATE INDEX IF NOT EXISTS "IX_matches_PartnerId" ON matches ("PartnerId");
             CREATE INDEX IF NOT EXISTS "IX_matches_SecondOpponentId" ON matches ("SecondOpponentId");
             CREATE INDEX IF NOT EXISTS "IX_matches_RacketId" ON matches ("RacketId");
+            ALTER TABLE matches ADD COLUMN IF NOT EXISTS "Surface" character varying(32);
+
+            CREATE TABLE IF NOT EXISTS goals (
+                "Id" uuid NOT NULL,
+                "UserId" uuid NOT NULL,
+                "Title" character varying(120) NOT NULL,
+                "Metric" character varying(16) NOT NULL,
+                "Target" integer NOT NULL,
+                "Period" character varying(16) NOT NULL,
+                "CreatedAt" timestamp with time zone NOT NULL,
+                CONSTRAINT "PK_goals" PRIMARY KEY ("Id"),
+                CONSTRAINT "FK_goals_users_UserId" FOREIGN KEY ("UserId") REFERENCES users ("Id") ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS "IX_goals_UserId" ON goals ("UserId");
 
             CREATE TABLE IF NOT EXISTS ball_cans (
                 "Id" uuid NOT NULL,

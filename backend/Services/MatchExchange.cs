@@ -1,0 +1,507 @@
+using System.Globalization;
+using System.IO.Compression;
+using System.Text;
+using System.Xml.Linq;
+
+namespace ScoreHistory.Api.Services;
+
+public static class MatchExchange
+{
+    public sealed record Row(
+        int Line,
+        string? PlayedAtRaw,
+        string? Opponent,
+        string? Score,
+        string? Result,
+        string? Sport,
+        string? Surface,
+        string? Partner,
+        string? SecondOpponent,
+        string? Notes);
+
+    public sealed record Issue(int Line, string Message);
+
+    public sealed record Prepared(
+        int Line,
+        DateTime PlayedAt,
+        string OpponentName,
+        string Score,
+        bool? Won,
+        string Sport,
+        string? Surface,
+        string? PartnerName,
+        string? SecondOpponentName,
+        string? Notes);
+
+    public const string Header =
+        "data,adversario,placar,resultado,esporte,superficie,parceiro,segundo_adversario,observacoes";
+
+    public static string ToCsv(IEnumerable<(DateTime PlayedAt, string Opponent, string Score, bool? Won, string Sport, string? Surface, string? Partner, string? Second, string? Notes)> rows)
+    {
+        var builder = new StringBuilder();
+        builder.Append(Header).Append('\n');
+        foreach (var row in rows)
+        {
+            builder.Append(Csv(row.PlayedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))).Append(',');
+            builder.Append(Csv(row.Opponent)).Append(',');
+            builder.Append(Csv(row.Score)).Append(',');
+            builder.Append(ResultLabel(row.Won)).Append(',');
+            builder.Append(Csv(row.Sport)).Append(',');
+            builder.Append(Csv(row.Surface)).Append(',');
+            builder.Append(Csv(row.Partner)).Append(',');
+            builder.Append(Csv(row.Second)).Append(',');
+            builder.Append(Csv(row.Notes)).Append('\n');
+        }
+
+        return builder.ToString();
+    }
+
+    public static byte[] ToXlsx(IReadOnlyList<string[]> rows)
+    {
+        var shared = new List<string>();
+        var index = new Dictionary<string, int>();
+        int Share(string value)
+        {
+            if (!index.TryGetValue(value, out var id))
+            {
+                id = shared.Count;
+                shared.Add(value);
+                index[value] = id;
+            }
+
+            return id;
+        }
+
+        var sheet = new StringBuilder();
+        sheet.Append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""");
+        sheet.Append("""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>""");
+        for (var r = 0; r < rows.Count; r++)
+        {
+            sheet.Append($"""<row r="{r + 1}">""");
+            var cells = rows[r];
+            for (var c = 0; c < cells.Length; c++)
+            {
+                var column = (char)('A' + c);
+                var id = Share(cells[c] ?? "");
+                sheet.Append($"""<c r="{column}{r + 1}" t="s"><v>{id}</v></c>""");
+            }
+
+            sheet.Append("</row>");
+        }
+
+        sheet.Append("</sheetData></worksheet>");
+
+        var sharedXml = new StringBuilder();
+        sharedXml.Append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""");
+        sharedXml.Append($"""<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="{shared.Count}" uniqueCount="{shared.Count}">""");
+        foreach (var value in shared)
+        {
+            sharedXml.Append("<si><t xml:space=\"preserve\">");
+            sharedXml.Append(System.Security.SecurityElement.Escape(value));
+            sharedXml.Append("</t></si>");
+        }
+
+        sharedXml.Append("</sst>");
+
+        using var stream = new MemoryStream();
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, true))
+        {
+            Write(zip, "[Content_Types].xml", """
+                <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+                  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+                  <Default Extension="xml" ContentType="application/xml"/>
+                  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+                  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+                  <Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>
+                </Types>
+                """);
+            Write(zip, "_rels/.rels", """
+                <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+                </Relationships>
+                """);
+            Write(zip, "xl/workbook.xml", """
+                <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                  <sheets><sheet name="Partidas" sheetId="1" r:id="rId1"/></sheets>
+                </workbook>
+                """);
+            Write(zip, "xl/_rels/workbook.xml.rels", """
+                <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+                  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>
+                </Relationships>
+                """);
+            Write(zip, "xl/worksheets/sheet1.xml", sheet.ToString());
+            Write(zip, "xl/sharedStrings.xml", sharedXml.ToString());
+        }
+
+        return stream.ToArray();
+    }
+
+    public static IReadOnlyList<string[]> ReadTable(string fileName, byte[] bytes)
+    {
+        if (fileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            return ReadXlsx(bytes);
+        }
+
+        var text = Encoding.UTF8.GetString(bytes);
+        if (text.StartsWith('\uFEFF'))
+        {
+            text = text[1..];
+        }
+
+        return ParseCsv(text);
+    }
+
+    public static IReadOnlyList<Row> ReadRows(IReadOnlyList<string[]> table)
+    {
+        if (table.Count == 0)
+        {
+            return [];
+        }
+
+        var header = table[0].Select(cell => NormalizeHeader(cell)).ToArray();
+        int Col(string name)
+        {
+            for (var i = 0; i < header.Length; i++)
+            {
+                if (header[i] == name)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        var data = Col("data");
+        var opponent = Col("adversario");
+        var score = Col("placar");
+        if (data < 0 || opponent < 0 || score < 0)
+        {
+            return [new Row(1, null, null, null, null, null, null, null, null, null)];
+        }
+
+        var result = Col("resultado");
+        var sport = Col("esporte");
+        var surface = Col("superficie");
+        var partner = Col("parceiro");
+        var second = Col("segundo_adversario");
+        var notes = Col("observacoes");
+        string? Cell(string[] cells, int index) => index >= 0 && index < cells.Length ? cells[index] : null;
+
+        var rows = new List<Row>();
+        for (var i = 1; i < table.Count; i++)
+        {
+            var cells = table[i];
+            if (cells.All(string.IsNullOrWhiteSpace))
+            {
+                continue;
+            }
+
+            rows.Add(new Row(
+                i + 1,
+                Cell(cells, data),
+                Cell(cells, opponent),
+                Cell(cells, score),
+                Cell(cells, result),
+                Cell(cells, sport),
+                Cell(cells, surface),
+                Cell(cells, partner),
+                Cell(cells, second),
+                Cell(cells, notes)));
+        }
+
+        return rows;
+    }
+
+    public static (IReadOnlyList<Prepared> Ok, IReadOnlyList<Issue> Issues) Validate(
+        IReadOnlyList<Row> rows,
+        Func<string, bool> sportAllowed)
+    {
+        if (rows.Count == 1 && rows[0].Line == 1 && rows[0].Opponent is null && rows[0].Score is null)
+        {
+            return ([], [new Issue(1, "Cabeçalho inválido. Use as colunas data, adversario e placar.")]);
+        }
+
+        var ok = new List<Prepared>();
+        var issues = new List<Issue>();
+        foreach (var row in rows)
+        {
+            if (string.IsNullOrWhiteSpace(row.Opponent))
+            {
+                issues.Add(new Issue(row.Line, "Adversário é obrigatório."));
+                continue;
+            }
+
+            if (!TryDate(row.PlayedAtRaw, out var playedAt))
+            {
+                issues.Add(new Issue(row.Line, "Data inválida. Use AAAA-MM-DD."));
+                continue;
+            }
+
+            var sport = string.IsNullOrWhiteSpace(row.Sport) ? Sports.Tennis : Sports.Normalize(row.Sport);
+            if (sport is null)
+            {
+                issues.Add(new Issue(row.Line, "Esporte inválido."));
+                continue;
+            }
+
+            if (!sportAllowed(sport))
+            {
+                issues.Add(new Issue(row.Line, "Esse esporte não está no seu perfil."));
+                continue;
+            }
+
+            if (!TryResult(row.Result, out var won))
+            {
+                issues.Add(new Issue(row.Line, "Resultado inválido. Use V, D ou E."));
+                continue;
+            }
+
+            var score = (row.Score ?? "").Trim();
+            var scoreError = ScoreRules.Validate(score, won, sport);
+            if (scoreError is not null)
+            {
+                issues.Add(new Issue(row.Line, scoreError));
+                continue;
+            }
+
+            ok.Add(new Prepared(
+                row.Line,
+                playedAt,
+                row.Opponent.Trim(),
+                score,
+                won,
+                sport,
+                Surfaces.Normalize(row.Surface),
+                Sports.IsDoublesSport(sport) ? EmptyToNull(row.Partner) : null,
+                Sports.IsDoublesSport(sport) ? EmptyToNull(row.SecondOpponent) : null,
+                EmptyToNull(row.Notes)));
+        }
+
+        return (ok, issues);
+    }
+
+    public static string ResultLabel(bool? won) => won switch
+    {
+        true => "V",
+        false => "D",
+        _ => "E"
+    };
+
+    private static bool TryResult(string? raw, out bool? won)
+    {
+        won = null;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return true;
+        }
+
+        var value = raw.Trim();
+        if (value.Equals("V", StringComparison.OrdinalIgnoreCase)
+            || value.Equals("vitoria", StringComparison.OrdinalIgnoreCase)
+            || value.Equals("vitória", StringComparison.OrdinalIgnoreCase)
+            || value.Equals("true", StringComparison.OrdinalIgnoreCase))
+        {
+            won = true;
+            return true;
+        }
+
+        if (value.Equals("D", StringComparison.OrdinalIgnoreCase)
+            || value.Equals("derrota", StringComparison.OrdinalIgnoreCase)
+            || value.Equals("false", StringComparison.OrdinalIgnoreCase))
+        {
+            won = false;
+            return true;
+        }
+
+        if (value.Equals("E", StringComparison.OrdinalIgnoreCase)
+            || value.Equals("empate", StringComparison.OrdinalIgnoreCase))
+        {
+            won = null;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryDate(string? raw, out DateTime playedAt)
+    {
+        playedAt = default;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return false;
+        }
+
+        var styles = DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal;
+        if (DateTime.TryParseExact(raw.Trim(), ["yyyy-MM-dd", "dd/MM/yyyy"], CultureInfo.InvariantCulture, styles, out playedAt))
+        {
+            return true;
+        }
+
+        return DateTime.TryParse(raw.Trim(), CultureInfo.GetCultureInfo("pt-BR"), styles, out playedAt);
+    }
+
+    public static IReadOnlyList<string[]> ParseCsv(string text)
+    {
+        var rows = new List<string[]>();
+        var row = new List<string>();
+        var cell = new StringBuilder();
+        var quoted = false;
+        for (var i = 0; i < text.Length; i++)
+        {
+            var ch = text[i];
+            if (quoted)
+            {
+                if (ch == '"')
+                {
+                    if (i + 1 < text.Length && text[i + 1] == '"')
+                    {
+                        cell.Append('"');
+                        i++;
+                    }
+                    else
+                    {
+                        quoted = false;
+                    }
+                }
+                else
+                {
+                    cell.Append(ch);
+                }
+
+                continue;
+            }
+
+            if (ch == '"')
+            {
+                quoted = true;
+            }
+            else if (ch == ',')
+            {
+                row.Add(cell.ToString());
+                cell.Clear();
+            }
+            else if (ch == '\n')
+            {
+                row.Add(cell.ToString().TrimEnd('\r'));
+                cell.Clear();
+                rows.Add(row.ToArray());
+                row = [];
+            }
+            else if (ch != '\r')
+            {
+                cell.Append(ch);
+            }
+        }
+
+        if (cell.Length > 0 || row.Count > 0)
+        {
+            row.Add(cell.ToString());
+            rows.Add(row.ToArray());
+        }
+
+        return rows;
+    }
+
+    private static IReadOnlyList<string[]> ReadXlsx(byte[] bytes)
+    {
+        using var stream = new MemoryStream(bytes);
+        using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
+        var shared = ReadSharedStrings(zip.GetEntry("xl/sharedStrings.xml"));
+        var sheet = zip.GetEntry("xl/worksheets/sheet1.xml")
+            ?? zip.Entries.FirstOrDefault(entry => entry.FullName.StartsWith("xl/worksheets/sheet", StringComparison.OrdinalIgnoreCase));
+        if (sheet is null)
+        {
+            return [];
+        }
+
+        using var reader = sheet.Open();
+        var document = XDocument.Load(reader);
+        XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        var rows = new List<string[]>();
+        foreach (var row in document.Descendants(ns + "row"))
+        {
+            var cells = new List<string>();
+            foreach (var cell in row.Elements(ns + "c"))
+            {
+                var type = cell.Attribute("t")?.Value;
+                var value = cell.Element(ns + "v")?.Value ?? cell.Element(ns + "is")?.Value ?? "";
+                if (type == "s" && int.TryParse(value, out var id) && id >= 0 && id < shared.Count)
+                {
+                    cells.Add(shared[id]);
+                }
+                else
+                {
+                    cells.Add(value);
+                }
+            }
+
+            rows.Add(cells.ToArray());
+        }
+
+        return rows;
+    }
+
+    private static List<string> ReadSharedStrings(ZipArchiveEntry? entry)
+    {
+        var list = new List<string>();
+        if (entry is null)
+        {
+            return list;
+        }
+
+        using var reader = entry.Open();
+        var document = XDocument.Load(reader);
+        XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        foreach (var item in document.Descendants(ns + "si"))
+        {
+            list.Add(string.Concat(item.Descendants(ns + "t").Select(node => node.Value)));
+        }
+
+        return list;
+    }
+
+    private static string NormalizeHeader(string value)
+    {
+        var trimmed = value.Trim().TrimStart('\uFEFF').ToLowerInvariant();
+        return trimmed
+            .Replace("á", "a")
+            .Replace("ã", "a")
+            .Replace("â", "a")
+            .Replace("é", "e")
+            .Replace("í", "i")
+            .Replace("ó", "o")
+            .Replace("õ", "o")
+            .Replace("ú", "u")
+            .Replace("ç", "c")
+            .Replace(" ", "_");
+    }
+
+    private static string? EmptyToNull(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string Csv(string? value)
+    {
+        var text = value ?? "";
+        if (text.Contains('"') || text.Contains(',') || text.Contains('\n'))
+        {
+            return "\"" + text.Replace("\"", "\"\"") + "\"";
+        }
+
+        return text;
+    }
+
+    private static void Write(ZipArchive zip, string name, string content)
+    {
+        var entry = zip.CreateEntry(name, CompressionLevel.Fastest);
+        using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false));
+        writer.Write(content);
+    }
+}

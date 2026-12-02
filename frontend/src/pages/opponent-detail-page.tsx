@@ -15,7 +15,7 @@ import { LoadingHint } from "@/components/ui/spinner";
 import { DEFAULT_PAGE_SIZE, isNotFoundError, type MatchRecord } from "@/lib/api";
 import { formatMonth, opponentMeta, toInitials } from "@/lib/format";
 import { drawCount, h2hScore, recordSummary } from "@/lib/record";
-import { matchesQueryOptions, opponentQueryOptions } from "@/lib/queries";
+import { matchesQueryOptions, opponentQueryOptions, opponentSetsQueryOptions, recordBoardQueryOptions } from "@/lib/queries";
 
 export function OpponentDetailPage() {
   const { opponentId } = useParams({ from: "/app/adversarios/$opponentId" });
@@ -28,6 +28,8 @@ export function OpponentDetailPage() {
     isError,
     error,
   } = useQuery(opponentQueryOptions(opponentId));
+  const { data: setHistory } = useQuery(opponentSetsQueryOptions(opponentId));
+  const { data: board } = useQuery(recordBoardQueryOptions());
   const { data: matchesPage, isPending: matchesPending, isFetching: matchesFetching } = useQuery(
     matchesQueryOptions({
       page,
@@ -158,6 +160,40 @@ export function OpponentDetailPage() {
         </section>
 
         <section className="grid gap-3">
+          <h2 className="text-base font-semibold">Sets</h2>
+          {!setHistory || setHistory.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Os sets de cada partida aparecem aqui.</p>
+          ) : (
+            setHistory.map((item) => (
+              <Link
+                key={item.matchId}
+                to="/partidas/$matchId"
+                params={{ matchId: item.matchId }}
+                className="grid gap-2 rounded-2xl border bg-card p-3 text-sm shadow-xs"
+              >
+                <span className="text-xs text-muted-foreground">{formatMonth(item.playedAt)} · {item.sport}</span>
+                <span className="font-semibold tabular-nums">{item.score}</span>
+                <span className="grid gap-1">
+                  {item.sets.map((set) => (
+                    <span key={`${item.matchId}-${set.label}`} className="flex justify-between tabular-nums">
+                      <span>{set.label}</span>
+                      <span>{set.mine}-{set.theirs}</span>
+                    </span>
+                  ))}
+                </span>
+              </Link>
+            ))
+          )}
+        </section>
+
+        <section className="grid gap-3">
+          <h2 className="text-base font-semibold">Onde você mais ganha</h2>
+          <RecordList items={board?.mostWins ?? []} empty="Ainda não há vitórias suficientes." />
+          <h2 className="text-base font-semibold">Onde você mais perde</h2>
+          <RecordList items={board?.mostLosses ?? []} empty="Ainda não há derrotas registradas." />
+        </section>
+
+        <section className="grid gap-3">
           <h2 className="text-base font-semibold">Partidas</h2>
           {matchesFetching && matchesPage ? (
             <LoadingHint label="Atualizando partidas..." />
@@ -215,6 +251,34 @@ export function OpponentDetailPage() {
         onClose={() => setMatchToDelete(null)}
       />
     </>
+  );
+}
+
+function RecordList({
+  items,
+  empty,
+}: {
+  items: { opponentId: string; name: string; wins: number; losses: number; draws: number }[];
+  empty: string;
+}) {
+  if (items.length === 0) {
+    return <p className="text-sm text-muted-foreground">{empty}</p>;
+  }
+  return (
+    <ul className="grid gap-2">
+      {items.map((item) => (
+        <li key={item.opponentId}>
+          <Link
+            to="/adversarios/$opponentId"
+            params={{ opponentId: item.opponentId }}
+            className="flex items-center justify-between rounded-2xl border bg-card px-3 py-2 text-sm"
+          >
+            <span className="truncate font-medium">{item.name}</span>
+            <span className="tabular-nums text-muted-foreground">{h2hScore(item.wins, item.losses, item.draws)}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 

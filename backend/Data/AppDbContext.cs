@@ -16,6 +16,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Expense> Expenses => Set<Expense>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<RecurringBill> RecurringBills => Set<RecurringBill>();
+    public DbSet<Goal> Goals => Set<Goal>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -48,6 +49,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.HasIndex(match => match.UserId);
             entity.Property(match => match.Score).HasMaxLength(64).IsRequired();
             entity.Property(match => match.CourtType).HasMaxLength(32).IsRequired();
+            entity.Property(match => match.Surface).HasMaxLength(32);
             entity.Property(match => match.Sport).HasMaxLength(32).IsRequired();
             entity.Property(match => match.PartnerName).HasMaxLength(120);
             entity.Property(match => match.SecondOpponentName).HasMaxLength(120);
@@ -203,6 +205,20 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.HasOne<User>()
                 .WithMany()
                 .HasForeignKey(bill => bill.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Goal>(entity =>
+        {
+            entity.ToTable("goals");
+            entity.HasKey(goal => goal.Id);
+            entity.HasIndex(goal => goal.UserId);
+            entity.Property(goal => goal.Title).HasMaxLength(120).IsRequired();
+            entity.Property(goal => goal.Metric).HasMaxLength(16).IsRequired();
+            entity.Property(goal => goal.Period).HasMaxLength(16).IsRequired();
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(goal => goal.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }
