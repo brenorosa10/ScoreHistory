@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drawCount, h2hScore, h2hTone, recordSummary, winRatePercent } from "@/lib/record";
+import { drawCount, h2hScore, h2hTone, recordSummary, winRatePercent, winRateTone } from "@/lib/record";
 
 describe("win rate and draws", () => {
   it("excludes draws from the percentage and names them in the record", () => {
@@ -26,6 +26,13 @@ describe("win rate and draws", () => {
     expect(h2hTone(1, 1, 2)).toBe("tied");
     expect(h2hTone(0, 2, 2)).toBe("behind");
     expect(h2hTone(0, 0, 0)).toBe("none");
+  });
+
+  it("bands the win rate for the stats screen", () => {
+    expect(winRateTone(70, 10)).toBe("high");
+    expect(winRateTone(50, 4)).toBe("mid");
+    expect(winRateTone(20, 5)).toBe("low");
+    expect(winRateTone(0, 0)).toBe("none");
   });
 
   it("rounds halves away from zero", () => {

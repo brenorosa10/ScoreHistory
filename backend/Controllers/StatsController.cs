@@ -24,6 +24,10 @@ public sealed class StatsController(AppDbContext db) : ControllerBase
         DateTime To,
         IReadOnlyList<SeriesPoint> Series);
 
+    public sealed record OpponentRecord(Guid OpponentId, string Name, int Played, int Wins, int Losses, int Draws);
+
+    public sealed record RecordBoard(IReadOnlyList<OpponentRecord> MostWins, IReadOnlyList<OpponentRecord> MostLosses);
+
     public sealed record SetLine(string Label, int Mine, int Theirs);
 
     public sealed record SetHistoryItem(
@@ -33,10 +37,6 @@ public sealed class StatsController(AppDbContext db) : ControllerBase
         bool? Won,
         string Sport,
         IReadOnlyList<SetLine> Sets);
-
-    public sealed record OpponentRecord(Guid OpponentId, string Name, int Played, int Wins, int Losses, int Draws);
-
-    public sealed record RecordBoard(IReadOnlyList<OpponentRecord> MostWins, IReadOnlyList<OpponentRecord> MostLosses);
 
     [HttpGet]
     public async Task<ActionResult<StatsResponse>> Get(
@@ -129,7 +129,13 @@ public sealed class StatsController(AppDbContext db) : ControllerBase
     }
 
     [HttpGet("records")]
-    public async Task<ActionResult<RecordBoard>> Records(CancellationToken cancellationToken)
+    public async Task<ActionResult<RecordBoard>> Records(
+        [FromQuery] string? period,
+        [FromQuery] DateTime? from,
+        [FromQuery] DateTime? to,
+        [FromQuery] string? sport,
+        [FromQuery] string? surface,
+        CancellationToken cancellationToken)
     {
         var userId = CurrentUser.GetId(User);
         if (userId is null)
@@ -137,11 +143,44 @@ public sealed class StatsController(AppDbContext db) : ControllerBase
             return Unauthorized();
         }
 
-        var flat = await db.Matches
-            .Where(match => match.UserId == userId)
-            .Select(match => new { match.OpponentId, Name = match.Opponent!.Name, match.Won })
+        var sportFilter = Sports.Normalize(sport);
+        if (!string.IsNullOrWhiteSpace(sport) && sportFilter is null)
+        {
+            return BadRequest(new { message = "Esporte inválido." });
+        }
+
+        var (start, end) = ResolveWindow(period, from, to);
+        var query = db.Matches.Where(match => match.UserId == userId && match.PlayedAt >= start && match.PlayedAt < end);
+        if (sportFilter is not null)
+        {
+            query = query.Where(match => match.Sport == sportFilter);
+        }
+
+        var rows = await query
+            .Select(match => new
+            {
+                match.OpponentId,
+                Name = match.Opponent!.Name,
+                match.Won,
+                match.Surface,
+                match.CourtType,
+            })
             .ToListAsync(cancellationToken);
-        var grouped = flat
+
+        if (!string.IsNullOrWhiteSpace(surface))
+        {
+            if (surface == "__none__")
+            {
+                rows = rows.Where(row => Surfaces.Effective(row.Surface, row.CourtType) is null).ToList();
+            }
+            else
+            {
+                var wanted = Surfaces.Normalize(surface);
+                rows = rows.Where(row => Surfaces.Effective(row.Surface, row.CourtType) == wanted).ToList();
+            }
+        }
+
+        var grouped = rows
             .GroupBy(match => new { match.OpponentId, match.Name })
             .Select(group => new OpponentRecord(
                 group.Key.OpponentId,

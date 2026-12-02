@@ -755,11 +755,6 @@ export type SetHistoryItem = {
   sets: { label: string; mine: number; theirs: number }[];
 };
 
-export async function getOpponentSets(opponentId: string): Promise<SetHistoryItem[]> {
-  const response = await fetch(`${API_URL}/api/stats/opponent/${opponentId}/sets`, { headers: authHeaders() });
-  return parseJson(response, "Não foi possível carregar o histórico de sets.");
-}
-
 export type OpponentRecord = {
   opponentId: string;
   name: string;
@@ -774,9 +769,23 @@ export type RecordBoard = {
   mostLosses: OpponentRecord[];
 };
 
-export async function getRecordBoard(): Promise<RecordBoard> {
-  const response = await fetch(`${API_URL}/api/stats/records`, { headers: authHeaders() });
+export async function getRecordBoard(params: StatsQuery = {}): Promise<RecordBoard> {
+  const response = await fetch(
+    `${API_URL}/api/stats/records${toQuery({
+      period: params.period,
+      from: params.from,
+      to: params.to,
+      sport: params.sport,
+      surface: params.surface,
+    })}`,
+    { headers: authHeaders() },
+  );
   return parseJson(response, "Não foi possível carregar os confrontos.");
+}
+
+export async function getOpponentSets(opponentId: string): Promise<SetHistoryItem[]> {
+  const response = await fetch(`${API_URL}/api/stats/opponent/${opponentId}/sets`, { headers: authHeaders() });
+  return parseJson(response, "Não foi possível carregar o histórico de sets.");
 }
 
 export type GoalItem = {

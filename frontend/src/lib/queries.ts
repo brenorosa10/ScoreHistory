@@ -148,16 +148,16 @@ export const statsQueryOptions = (params: StatsQuery) =>
     queryFn: () => getStats(params),
   });
 
+export const recordBoardQueryOptions = (params: StatsQuery) =>
+  queryOptions({
+    queryKey: [...statsQueryKey, "records", params] as const,
+    queryFn: () => getRecordBoard(params),
+  });
+
 export const opponentSetsQueryOptions = (opponentId: string) =>
   queryOptions({
     queryKey: [...statsQueryKey, "sets", opponentId] as const,
     queryFn: () => getOpponentSets(opponentId),
-  });
-
-export const recordBoardQueryOptions = () =>
-  queryOptions({
-    queryKey: [...statsQueryKey, "records"] as const,
-    queryFn: getRecordBoard,
   });
 
 export const goalsQueryOptions = () =>
