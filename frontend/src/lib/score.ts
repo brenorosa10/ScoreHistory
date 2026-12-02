@@ -210,6 +210,39 @@ export function scoreFieldError(entries: ScoreEntry[]): string | null {
   return null;
 }
 
+/**
+ * Pre-selects a result from sets won. When the sets are split, the side with
+ * more games (or tie-break points) is suggested. The player can still change it.
+ */
+export function suggestResult(entries: ScoreEntry[]): MatchResultChoice | null {
+  if (!hasPlayedScore(entries)) {
+    return null;
+  }
+
+  const winner = resolveWinner(entries);
+  if (winner === "home") {
+    return "true";
+  }
+  if (winner === "away") {
+    return "false";
+  }
+
+  let homeGames = 0;
+  let awayGames = 0;
+  for (const entry of entries) {
+    homeGames += Number(entry.home) || 0;
+    awayGames += Number(entry.away) || 0;
+  }
+
+  if (homeGames > awayGames) {
+    return "true";
+  }
+  if (awayGames > homeGames) {
+    return "false";
+  }
+  return "draw";
+}
+
 /** Who took more sets, so the form can warn when the score contradicts the selected result. */
 export function resolveWinner(entries: ScoreEntry[]): "home" | "away" | null {
   let home = 0;

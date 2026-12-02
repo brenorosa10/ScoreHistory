@@ -106,6 +106,11 @@ export function MatchDetailPage() {
             <span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", match.won == null ? "bg-black/10" : "bg-white/20")}>
               {opponentMeta(match.opponentHandedness, match.opponentClass)}
             </span>
+            {match.racketName ? (
+              <span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", match.won == null ? "bg-black/10" : "bg-white/20")}>
+                {match.racketName}
+              </span>
+            ) : null}
           </div>
           {isDoublesSport(match.sport) && (match.partnerName || match.secondOpponentName) ? (
             <p className="text-sm">

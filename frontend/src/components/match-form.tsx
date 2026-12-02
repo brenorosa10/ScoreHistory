@@ -6,6 +6,7 @@ import { ScoreBuilder } from "@/components/score-builder";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { OptionGroup, ResultToggle } from "@/components/ui/option-group";
 import { Textarea } from "@/components/ui/textarea";
 import { useScrollToFieldError } from "@/hooks/use-scroll-to-field-error";
@@ -22,13 +23,14 @@ import {
   shouldAskMatchSport,
   sportsOrTennis,
 } from "@/lib/player-sports";
-import { meQueryOptions, opponentQueryOptions } from "@/lib/queries";
+import { meQueryOptions, opponentQueryOptions, racketsQueryOptions } from "@/lib/queries";
 import {
   emptySet,
   formatScore,
   isValidScore,
   resultMismatchMessage,
   scoreFieldError,
+  suggestResult,
   type MatchResultChoice,
   type ScoreEntry,
 } from "@/lib/score";
@@ -36,8 +38,11 @@ import {
 export type MatchFormValues = {
   sport: string;
   opponentId: string;
+  partnerId: string;
   partnerName: string;
+  secondOpponentId: string;
   secondOpponentName: string;
+  racketId: string;
   sets: ScoreEntry[];
   won: MatchResultChoice;
   courtType: string;
@@ -98,8 +103,11 @@ export function MatchForm({
     defaultValues: {
       sport: defaultValues?.sport || defaultMatchSport(undefined),
       opponentId: "",
+      partnerId: "",
       partnerName: "",
+      secondOpponentId: "",
       secondOpponentName: "",
+      racketId: "",
       sets: [emptySet()],
       won: "true",
       courtType: "Saibro",
@@ -125,8 +133,11 @@ export function MatchForm({
     ...opponentQueryOptions(opponentId),
     enabled: Boolean(opponentId),
   });
+  const { data: rackets = [] } = useQuery(racketsQueryOptions());
   const scoreError = formErrorMessage(errors.sets);
   const mismatch = isValidScore(sets) ? resultMismatchMessage(sets, won) : null;
+  const scoreKey = formatScore(sets);
+  const scoreReady = useRef(false);
   const playedAtLabel = formatInputDate(playedAt);
   useScrollToFieldError(formRef, submitCount);
 
@@ -146,6 +157,23 @@ export function MatchForm({
     }
   }, [selectedOpponent, setValue, sport]);
 
+  useEffect(() => {
+    if (!scoreReady.current) {
+      scoreReady.current = true;
+      return;
+    }
+
+    const suggestion = suggestResult(getValues("sets"));
+    if (suggestion) {
+      setValue("won", suggestion);
+    }
+  }, [getValues, scoreKey, setValue]);
+
+  const selectedRacketId = watch("racketId");
+  const sportRackets = rackets.filter(
+    (racket) => racket.sport === sport || racket.id === selectedRacketId,
+  );
+
   return (
     <form
       ref={formRef}
@@ -164,7 +192,10 @@ export function MatchForm({
           sport: values.sport,
           opponentId: values.opponentId,
           partnerName: isDoublesSport(values.sport) ? values.partnerName : "",
+          partnerId: isDoublesSport(values.sport) ? values.partnerId || null : null,
           secondOpponentName: isDoublesSport(values.sport) ? values.secondOpponentName : "",
+          secondOpponentId: isDoublesSport(values.sport) ? values.secondOpponentId || null : null,
+          racketId: values.racketId || null,
           score: formatScore(values.sets),
           won: values.won === "draw" ? null : values.won === "true",
           courtType: courtApplies(values.sport) ? values.courtType : "",
@@ -272,17 +303,60 @@ export function MatchForm({
           </Field>
         ) : null}
 
+        <Field label="Raquete" htmlFor="racketId" hint="opcional">
+          <NativeSelect
+            id="racketId"
+            value={watch("racketId")}
+            onChange={(event) => setValue("racketId", event.target.value)}
+          >
+            <option value="">Nenhuma</option>
+            {sportRackets.map((racket) => (
+              <option key={racket.id} value={racket.id}>
+                {racket.name}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+
         {isDoublesSport(sport) ? (
           <>
-            <Field label="Sua dupla" htmlFor="partnerName" hint="opcional">
-              <Input id="partnerName" placeholder="Quem jogou com você" {...register("partnerName")} />
-            </Field>
-            <Field label="Segundo adversário" htmlFor="secondOpponentName" hint="opcional">
-              <Input
-                id="secondOpponentName"
-                placeholder="A outra pessoa da dupla adversária"
-                {...register("secondOpponentName")}
+            <Field label="Sua dupla" htmlFor="partnerId" hint="opcional">
+              <Controller
+                control={control}
+                name="partnerId"
+                render={({ field }) => (
+                  <OpponentPicker
+                    value={field.value}
+                    sport={sport}
+                    onChange={field.onChange}
+                    emptyLabel="Selecionar parceiro"
+                    clearable
+                  />
+                )}
               />
+              {!watch("partnerId") && watch("partnerName") ? (
+                <p className="text-xs text-muted-foreground">Nome já salvo: {watch("partnerName")}</p>
+              ) : null}
+            </Field>
+            <Field label="Segundo adversário" htmlFor="secondOpponentId" hint="opcional">
+              <Controller
+                control={control}
+                name="secondOpponentId"
+                render={({ field }) => (
+                  <OpponentPicker
+                    value={field.value}
+                    sport={sport}
+                    onChange={field.onChange}
+                    emptyLabel="Selecionar segundo adversário"
+                    clearable
+                  />
+                )}
+              />
+              {!watch("secondOpponentId") && watch("secondOpponentName") ? (
+                <p className="text-xs text-muted-foreground">
+                  Nome já salvo: {watch("secondOpponentName")}
+                </p>
+              ) : null}
             </Field>
           </>
         ) : null}

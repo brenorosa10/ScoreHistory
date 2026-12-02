@@ -1,7 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Trophy } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DeleteMatchDialog } from "@/components/delete-match-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
@@ -10,17 +10,21 @@ import { SwipeableMatchRow } from "@/components/swipeable-match-row";
 import { SportFilter } from "@/components/sport-filter";
 import { WinRateRing } from "@/components/win-rate-ring";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadingHint } from "@/components/ui/spinner";
-import type { MatchRecord } from "@/lib/api";
+import { deleteMatches, restoreMatches, type MatchRecord } from "@/lib/api";
 import { DEFAULT_PAGE_SIZE } from "@/lib/api";
 import { formatMonth } from "@/lib/format";
 import { drawCount, recordSummary, WIN_RATE_HINT, winRatePercent } from "@/lib/record";
 import { sportsOrTennis } from "@/lib/player-sports";
 import {
+  dashboardQueryKey,
   dashboardSummaryQueryOptions,
+  matchesQueryKey,
   matchesQueryOptions,
   meQueryOptions,
+  opponentsQueryKey,
 } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +60,49 @@ export function HistoryPage() {
   const empty = (summary?.matches ?? 0) === 0;
   const [revealedMatchId, setRevealedMatchId] = useState<string | null>(null);
   const [matchToDelete, setMatchToDelete] = useState<MatchRecord | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [pendingBatch, setPendingBatch] = useState(false);
+  const [undo, setUndo] = useState<MatchRecord[] | null>(null);
+  const undoTimer = useRef<number | null>(null);
+  const queryClient = useQueryClient();
+
+  function showUndo(deleted: MatchRecord[]) {
+    if (undoTimer.current) {
+      window.clearTimeout(undoTimer.current);
+    }
+    setUndo(deleted);
+    undoTimer.current = window.setTimeout(() => setUndo(null), 6000);
+  }
+
+  async function refreshAfterDelete(ids: string[]) {
+    for (const id of ids) {
+      queryClient.removeQueries({ queryKey: [...matchesQueryKey, id] });
+    }
+    await queryClient.invalidateQueries({ queryKey: matchesQueryKey });
+    await queryClient.invalidateQueries({ queryKey: opponentsQueryKey });
+    await queryClient.invalidateQueries({ queryKey: dashboardQueryKey });
+  }
+
+  const batchDelete = useMutation({
+    mutationFn: (ids: string[]) => deleteMatches(ids),
+    onSuccess: async (deleted) => {
+      setSelecting(false);
+      setSelectedIds([]);
+      setPendingBatch(false);
+      showUndo(deleted);
+      await refreshAfterDelete(deleted.map((match) => match.id));
+    },
+  });
+
+  const restore = useMutation({
+    mutationFn: (matches: MatchRecord[]) => restoreMatches(matches),
+    onSuccess: async () => {
+      setUndo(null);
+      await queryClient.invalidateQueries({ queryKey: matchesQueryKey });
+      await queryClient.invalidateQueries({ queryKey: dashboardQueryKey });
+    },
+  });
 
   useEffect(() => {
     const totalPages = matchesPage?.totalPages ?? 0;
@@ -142,6 +189,18 @@ export function HistoryPage() {
             <section className="grid gap-3">
               <div className="flex items-center justify-between gap-3">
                 <SectionTitle>Partidas</SectionTitle>
+                <Button
+                  type="button"
+                  variant={selecting ? "secondary" : "outline"}
+                  size="sm"
+                  onClick={() => {
+                    setSelecting((current) => !current);
+                    setSelectedIds([]);
+                    setRevealedMatchId(null);
+                  }}
+                >
+                  {selecting ? "Cancelar" : "Selecionar"}
+                </Button>
                 <div className="flex flex-wrap justify-end gap-1 rounded-full bg-muted p-1">
                   {filters.map((item) => (
                     <button
@@ -178,20 +237,56 @@ export function HistoryPage() {
                       {month}
                     </p>
                     {items.map((match) => (
-                      <SwipeableMatchRow
-                        key={match.id}
-                        match={match}
-                        revealed={revealedMatchId === match.id}
-                        onRevealedChange={(open) => setRevealedMatchId(open ? match.id : null)}
-                        onRequestDelete={() => {
-                          setRevealedMatchId(null);
-                          setMatchToDelete(match);
-                        }}
-                      />
+                      <div key={match.id} className="flex items-center gap-2">
+                        {selecting ? (
+                          <input
+                            type="checkbox"
+                            className="size-6 shrink-0 accent-primary"
+                            aria-label={`Selecionar partida contra ${match.opponentName}`}
+                            checked={selectedIds.includes(match.id)}
+                            onChange={() => {
+                              setSelectedIds((current) =>
+                                current.includes(match.id)
+                                  ? current.filter((id) => id !== match.id)
+                                  : [...current, match.id],
+                              );
+                            }}
+                          />
+                        ) : null}
+                        <div className="min-w-0 flex-1">
+                          <SwipeableMatchRow
+                            match={match}
+                            revealed={!selecting && revealedMatchId === match.id}
+                            onRevealedChange={(open) => {
+                              if (!selecting) {
+                                setRevealedMatchId(open ? match.id : null);
+                              }
+                            }}
+                            onRequestDelete={() => {
+                              if (selecting) {
+                                return;
+                              }
+                              setRevealedMatchId(null);
+                              setMatchToDelete(match);
+                            }}
+                          />
+                        </div>
+                      </div>
                     ))}
                   </div>
                 ))
               )}
+
+              {selecting ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={selectedIds.length === 0 || batchDelete.isPending}
+                  onClick={() => setPendingBatch(true)}
+                >
+                  Excluir {selectedIds.length === 1 ? "1 partida" : `${selectedIds.length} partidas`}
+                </Button>
+              ) : null}
 
               <Pagination
                 page={page}
@@ -209,8 +304,62 @@ export function HistoryPage() {
       <DeleteMatchDialog
         match={matchToDelete}
         open={Boolean(matchToDelete)}
+        description="Você pode desfazer nos próximos segundos."
         onClose={() => setMatchToDelete(null)}
+        onDeleted={() => {
+          if (matchToDelete) {
+            showUndo([matchToDelete]);
+          }
+        }}
       />
+
+      <Dialog
+        open={pendingBatch}
+        onClose={() => {
+          if (!batchDelete.isPending) {
+            setPendingBatch(false);
+          }
+        }}
+        title={selectedIds.length === 1 ? "Excluir partida?" : `Excluir ${selectedIds.length} partidas?`}
+        description="Você pode desfazer nos próximos segundos."
+      >
+        <div className="grid grid-cols-2 gap-2">
+          <Button type="button" variant="outline" onClick={() => setPendingBatch(false)} disabled={batchDelete.isPending}>
+            Cancelar
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            loading={batchDelete.isPending}
+            onClick={() => batchDelete.mutate(selectedIds)}
+          >
+            Excluir
+          </Button>
+        </div>
+      </Dialog>
+
+      {undo ? (
+        <div className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-foreground px-4 py-3 text-sm text-background shadow-lg">
+          <span>{undo.length === 1 ? "Partida excluída" : `${undo.length} partidas excluídas`}</span>
+          <button
+            type="button"
+            className="font-semibold underline"
+            disabled={restore.isPending}
+            onClick={() => restore.mutate(undo)}
+          >
+            Desfazer
+          </button>
+        </div>
+      ) : null}
+      {batchDelete.isError || restore.isError ? (
+        <p role="alert" className="px-4 text-sm font-medium text-destructive">
+          {batchDelete.error instanceof Error
+            ? batchDelete.error.message
+            : restore.error instanceof Error
+              ? restore.error.message
+              : "Não foi possível atualizar as partidas."}
+        </p>
+      ) : null}
     </>
   );
 }
