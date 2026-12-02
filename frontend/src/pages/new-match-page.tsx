@@ -14,6 +14,10 @@ export function NewMatchPage() {
     onSuccess: async (match) => {
       await queryClient.invalidateQueries({ queryKey: matchesQueryKey });
       await queryClient.invalidateQueries({ queryKey: dashboardQueryKey });
+      if (match.pendingSync) {
+        await navigate({ to: "/", replace: true });
+        return;
+      }
       await navigate({ to: "/partidas/$matchId", params: { matchId: match.id } });
     },
   });

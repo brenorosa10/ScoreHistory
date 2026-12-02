@@ -37,6 +37,9 @@ Ou, na raiz do repositório: `npm run dev:frontend`.
 | POST | `/api/users` | público (criação de usuário) |
 | GET | `/api/users/{id}` | Bearer JWT |
 | POST | `/api/auth/login` | público |
+| POST | `/api/auth/forgot-password` | público (resposta genérica, limite de 5 pedidos a cada 15 minutos por IP) |
+| POST | `/api/auth/reset-password` | público (token de uso único, 30 minutos, guardado só como hash SHA-256) |
+| POST | `/api/auth/change-password` | Bearer JWT |
 | GET | `/api/auth/me` | Bearer JWT |
 
 Usuário de desenvolvimento:
@@ -45,6 +48,21 @@ Usuário de desenvolvimento:
 - senha: `Admin123!`
 
 A chave JWT local está em `backend/appsettings.Development.json`. Em produção, defina `Jwt__Key` com no mínimo 32 caracteres.
+
+## E-mail (redefinição de senha)
+
+O envio usa SMTP. Sem essas variáveis o pedido de “esqueci minha senha” continua respondendo de forma genérica e não quebra o app; o e-mail só não sai.
+
+| Variável | Função |
+| --- | --- |
+| `Smtp__Host` | servidor SMTP (vazio = desligado) |
+| `Smtp__Port` | porta, padrão 587 |
+| `Smtp__User` / `Smtp__Password` | autenticação, se o servidor exigir |
+| `Smtp__From` | remetente |
+| `Smtp__EnableSsl` | `true` ou `false` |
+| `App__PublicUrl` | origem do link, por exemplo `https://scorehistory.tech` |
+
+O link aponta para `/redefinir-senha?token=...`. O token em claro não é gravado no banco.
 
 ## Banco (Supabase Postgres)
 

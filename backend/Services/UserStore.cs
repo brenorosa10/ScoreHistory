@@ -55,6 +55,12 @@ public sealed class UserStore(AppDbContext db)
         _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, password)
             is not PasswordVerificationResult.Failed;
 
+    public async Task SetPasswordAsync(User user, string password, CancellationToken cancellationToken = default)
+    {
+        user.PasswordHash = _passwordHasher.HashPassword(user, password);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<User> CreateAsync(
         string email,
         string password,

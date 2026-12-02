@@ -1,3 +1,5 @@
+import { enqueueMatch, removeQueuedMatch } from "@/lib/offline-queue";
+
 const API_URL = import.meta.env.VITE_API_URL ?? "";
 const TOKEN_KEY = "scorehistory.token";
 
@@ -172,6 +174,7 @@ export type MatchRecord = {
   racketId?: string | null;
   racketName?: string | null;
   opponentSports?: string[];
+  pendingSync?: boolean;
 };
 
 export type MatchPayload = {
@@ -191,6 +194,7 @@ export type MatchPayload = {
   secondOpponentName?: string;
   secondOpponentId?: string | null;
   racketId?: string | null;
+  clientRequestId?: string;
 };
 
 export const DEFAULT_PAGE_SIZE = 10;
@@ -438,13 +442,56 @@ export async function getMatch(id: string): Promise<MatchRecord> {
   return parseJson(response, "Não foi possível carregar a partida.");
 }
 
-export async function createMatch(payload: MatchPayload): Promise<MatchRecord> {
+export async function postMatch(payload: MatchPayload): Promise<MatchRecord> {
   const response = await fetch(`${API_URL}/api/matches`, {
     method: "POST",
     headers: authHeaders(),
     body: JSON.stringify(payload),
   });
   return parseJson(response, "Não foi possível cadastrar a partida.");
+}
+
+export async function createMatch(payload: MatchPayload): Promise<MatchRecord> {
+  const clientRequestId = payload.clientRequestId ?? crypto.randomUUID();
+  const body = { ...payload, clientRequestId };
+  try {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      throw new TypeError("offline");
+    }
+
+    const created = await postMatch(body);
+    await removeQueuedMatch(clientRequestId);
+    return created;
+  } catch (error) {
+    if (!isNetworkFailure(error)) {
+      throw error;
+    }
+
+    await enqueueMatch(body);
+    return {
+      id: clientRequestId,
+      opponentId: body.opponentId,
+      opponentName: "Pendente de sincronização",
+      opponentHandedness: "Destro",
+      playedAt: body.playedAt ?? new Date().toISOString(),
+      score: body.score,
+      won: body.won,
+      courtType: body.courtType,
+      notes: body.notes ?? null,
+      strengths: body.strengths ?? null,
+      weaknesses: body.weaknesses ?? null,
+      opponentStrengths: body.opponentStrengths ?? null,
+      opponentWeaknesses: body.opponentWeaknesses ?? null,
+      sport: body.sport,
+      partnerName: body.partnerName ?? null,
+      secondOpponentName: body.secondOpponentName ?? null,
+      pendingSync: true,
+    };
+  }
+}
+
+function isNetworkFailure(error: unknown): boolean {
+  return error instanceof TypeError;
 }
 
 export async function updateMatch(id: string, payload: MatchPayload): Promise<MatchRecord> {
@@ -686,4 +733,94 @@ export async function launchFees(payload: {
     body: JSON.stringify(payload),
   });
   return parseJson(response, "Não foi possível lançar as mensalidades.");
+}
+
+export async function forgotPassword(email: string): Promise<string> {
+  const response = await fetch(`${API_URL}/api/auth/forgot-password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  if (!response.ok) {
+    throw new ApiError(await readError(response, "Não foi possível enviar o pedido."), response.status);
+  }
+  const body = (await response.json()) as { message?: string };
+  return body.message ?? "Se o email estiver cadastrado, enviaremos um link para redefinir a senha.";
+}
+
+export async function resetPassword(token: string, newPassword: string): Promise<string> {
+  const response = await fetch(`${API_URL}/api/auth/reset-password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, newPassword }),
+  });
+  if (!response.ok) {
+    throw new ApiError(await readError(response, "Não foi possível redefinir a senha."), response.status);
+  }
+  const body = (await response.json()) as { message?: string };
+  return body.message ?? "Senha atualizada.";
+}
+
+export async function changePassword(currentPassword: string, newPassword: string): Promise<string> {
+  const response = await fetch(`${API_URL}/api/auth/change-password`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+  if (!response.ok) {
+    throw new ApiError(await readError(response, "Não foi possível alterar a senha."), response.status);
+  }
+  const body = (await response.json()) as { message?: string };
+  return body.message ?? "Senha alterada.";
+}
+
+export type RecurringBill = {
+  id: string;
+  label: string;
+  category: ExpenseCategoryName;
+  amount: number;
+  dueDay: number;
+  active: boolean;
+  lastPaidYear: number | null;
+  lastPaidMonth: number | null;
+  attention: "none" | "soon" | "overdue";
+  openDue: string;
+};
+
+export async function listRecurringBills(): Promise<RecurringBill[]> {
+  const response = await fetch(`${API_URL}/api/finance/recurring`, { headers: authHeaders() });
+  return parseJson(response, "Não foi possível carregar as despesas recorrentes.");
+}
+
+export async function createRecurringBill(payload: {
+  label: string;
+  category: string;
+  amount: number;
+  dueDay: number;
+}): Promise<RecurringBill> {
+  const response = await fetch(`${API_URL}/api/finance/recurring`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return parseJson(response, "Não foi possível salvar a despesa recorrente.");
+}
+
+export async function deleteRecurringBill(id: string): Promise<void> {
+  const response = await fetch(`${API_URL}/api/finance/recurring/${id}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+  if (!response.ok) {
+    throw new ApiError(await readError(response, "Não foi possível remover a despesa."), response.status);
+  }
+}
+
+export async function payRecurringBill(id: string, year: number, month: number): Promise<ExpenseRecord> {
+  const response = await fetch(`${API_URL}/api/finance/recurring/${id}/pay`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ year, month }),
+  });
+  return parseJson(response, "Não foi possível marcar como pago.");
 }

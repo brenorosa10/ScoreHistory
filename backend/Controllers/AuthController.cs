@@ -1,7 +1,9 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using ScoreHistory.Api.Auth;
+using ScoreHistory.Api.Data;
 using ScoreHistory.Api.Models;
 using ScoreHistory.Api.Services;
 
@@ -9,13 +11,29 @@ namespace ScoreHistory.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public sealed class AuthController(UserStore users, JwtTokenService tokens) : ControllerBase
+public sealed class AuthController(
+    UserStore users,
+    JwtTokenService tokens,
+    AppDbContext db,
+    IEmailSender email,
+    ForgotPasswordLimiter limiter,
+    IConfiguration configuration,
+    ILogger<AuthController> logger) : ControllerBase
 {
+    public const string GenericResetMessage =
+        "Se o email estiver cadastrado, enviaremos um link para redefinir a senha.";
+
     public sealed record LoginRequest(string Email, string Password);
 
     public sealed record AuthResponse(string AccessToken, string TokenType, DateTime ExpiresAtUtc, string Email);
 
     public sealed record MeResponse(string Id, string Email, string? Name, IReadOnlyList<string> Sports, bool SportsConfirmed);
+
+    public sealed record ForgotPasswordRequest(string? Email);
+
+    public sealed record ResetPasswordRequest(string? Token, string? NewPassword);
+
+    public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
 
     [HttpPost("login")]
     [AllowAnonymous]
@@ -49,6 +67,135 @@ public sealed class AuthController(UserStore users, JwtTokenService tokens) : Co
         }
 
         return Ok(new MeResponse(user.Id.ToString(), user.Email, user.Name, Sports.Parse(user.Sports), user.SportsConfirmed));
+    }
+
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ForgotPassword(
+        [FromBody] ForgotPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        if (!limiter.Allow(ip, DateTime.UtcNow))
+        {
+            return StatusCode(StatusCodes.Status429TooManyRequests, new
+            {
+                message = "Muitas tentativas. Tente novamente em alguns minutos."
+            });
+        }
+
+        var emailAddress = request.Email?.Trim() ?? "";
+        if (emailAddress.Length > 0)
+        {
+            var user = await users.FindByEmailAsync(emailAddress, cancellationToken);
+            if (user is not null)
+            {
+                await IssueResetAsync(user, cancellationToken);
+            }
+        }
+
+        return Ok(new { message = GenericResetMessage });
+    }
+
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ResetPassword(
+        [FromBody] ResetPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Token) || string.IsNullOrWhiteSpace(request.NewPassword))
+        {
+            return BadRequest(new { message = "Informe o token e a nova senha." });
+        }
+
+        if (request.NewPassword.Length < 6)
+        {
+            return BadRequest(new { message = "A senha deve ter pelo menos 6 caracteres." });
+        }
+
+        var hash = TokenHash.Sha256(request.Token.Trim());
+        var stored = await db.PasswordResetTokens
+            .FirstOrDefaultAsync(item => item.TokenHash == hash, cancellationToken);
+        if (stored is null || stored.UsedAtUtc is not null || stored.ExpiresAtUtc < DateTime.UtcNow)
+        {
+            return BadRequest(new { message = "Link inválido ou expirado." });
+        }
+
+        var user = await users.FindByIdAsync(stored.UserId, cancellationToken);
+        if (user is null)
+        {
+            return BadRequest(new { message = "Link inválido ou expirado." });
+        }
+
+        stored.UsedAtUtc = DateTime.UtcNow;
+        await users.SetPasswordAsync(user, request.NewPassword, cancellationToken);
+        return Ok(new { message = "Senha atualizada. Você já pode entrar." });
+    }
+
+    [HttpPost("change-password")]
+    [Authorize]
+    public async Task<IActionResult> ChangePassword(
+        [FromBody] ChangePasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = CurrentUser.GetId(User);
+        if (userId is null)
+        {
+            return Unauthorized();
+        }
+
+        if (string.IsNullOrWhiteSpace(request.CurrentPassword) || string.IsNullOrWhiteSpace(request.NewPassword))
+        {
+            return BadRequest(new { message = "Informe a senha atual e a nova senha." });
+        }
+
+        if (request.NewPassword.Length < 6)
+        {
+            return BadRequest(new { message = "A nova senha deve ter pelo menos 6 caracteres." });
+        }
+
+        var user = await users.FindByIdAsync(userId.Value, cancellationToken);
+        if (user is null || !users.VerifyPassword(user, request.CurrentPassword))
+        {
+            return BadRequest(new { message = "Senha atual incorreta." });
+        }
+
+        await users.SetPasswordAsync(user, request.NewPassword, cancellationToken);
+        return Ok(new { message = "Senha alterada." });
+    }
+
+    private async Task IssueResetAsync(User user, CancellationToken cancellationToken)
+    {
+        var raw = TokenHash.NewToken();
+        db.PasswordResetTokens.Add(new PasswordResetToken
+        {
+            UserId = user.Id,
+            TokenHash = TokenHash.Sha256(raw),
+            ExpiresAtUtc = DateTime.UtcNow.AddMinutes(30)
+        });
+        await db.SaveChangesAsync(cancellationToken);
+
+        var publicUrl = configuration["App:PublicUrl"]?.TrimEnd('/') ?? "http://localhost:5173";
+        var link = $"{publicUrl}/redefinir-senha?token={Uri.EscapeDataString(raw)}";
+        var body =
+            "Recebemos um pedido para redefinir a senha da sua conta no ScoreHistory.\n\n" +
+            $"Abra este link (válido por 30 minutos, uso único):\n{link}\n\n" +
+            "Se você não pediu a redefinição, ignore este e-mail.";
+
+        if (!email.IsConfigured)
+        {
+            logger.LogInformation("SMTP não configurado; redefinição de senha registrada sem envio.");
+            return;
+        }
+
+        try
+        {
+            await email.SendAsync(user.Email, "Redefinir senha — ScoreHistory", body, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Falha ao enviar e-mail de redefinição.");
+        }
     }
 
     private AuthResponse IssueToken(User user)

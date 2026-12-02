@@ -37,7 +37,8 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         Guid? PartnerId,
         string? SecondOpponentName,
         Guid? SecondOpponentId,
-        Guid? RacketId);
+        Guid? RacketId,
+        Guid? ClientRequestId);
 
     public sealed record MatchResponse(
         Guid Id,
@@ -158,6 +159,17 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
             return Unauthorized();
         }
 
+        if (request.ClientRequestId is Guid clientRequestId)
+        {
+            var existing = await MatchQuery().FirstOrDefaultAsync(
+                    item => item.UserId == userId && item.ClientRequestId == clientRequestId,
+                    cancellationToken);
+            if (existing is not null)
+            {
+                return Ok(ToResponse(existing));
+            }
+        }
+
         var prepared = await PrepareAsync(userId.Value, request, cancellationToken);
         if (prepared.Error is not null)
         {
@@ -168,6 +180,7 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         var match = new Match
         {
             UserId = userId.Value,
+            ClientRequestId = request.ClientRequestId,
             OpponentId = opponent.Id,
             Opponent = opponent,
             Score = request.Score.Trim(),
@@ -188,7 +201,24 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         };
 
         db.Matches.Add(match);
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException) when (request.ClientRequestId is Guid racedId)
+        {
+            db.Entry(match).State = EntityState.Detached;
+            var raced = await MatchQuery().FirstOrDefaultAsync(
+                item => item.UserId == userId && item.ClientRequestId == racedId,
+                cancellationToken);
+            if (raced is null)
+            {
+                throw;
+            }
+
+            return Ok(ToResponse(raced));
+        }
+
         var created = await MatchQuery().FirstAsync(item => item.Id == match.Id, cancellationToken);
         return Created($"/api/matches/{match.Id}", ToResponse(created));
     }

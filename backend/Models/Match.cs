@@ -5,6 +5,7 @@ public sealed class Match
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid UserId { get; set; }
     public Guid OpponentId { get; set; }
+    public Guid? ClientRequestId { get; set; }
     public DateTime PlayedAt { get; set; } = DateTime.UtcNow;
     public required string Score { get; set; }
     public bool? Won { get; set; }

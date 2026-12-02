@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { ChangePasswordForm } from "@/components/change-password-form";
 import { EquipmentSection } from "@/components/equipment-section";
 import { FinanceSection } from "@/components/finance-section";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -141,6 +142,8 @@ export function ProfilePage() {
             {sportsMutation.isPending ? "Salvando..." : "Salvar esportes"}
           </Button>
         </section>
+
+        <ChangePasswordForm />
 
         <EquipmentSection />
 
