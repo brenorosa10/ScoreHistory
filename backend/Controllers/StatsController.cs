@@ -28,7 +28,7 @@ public sealed class StatsController(AppDbContext db) : ControllerBase
 
     public sealed record RecordBoard(IReadOnlyList<OpponentRecord> MostWins, IReadOnlyList<OpponentRecord> MostLosses);
 
-    public sealed record SetLine(string Label, int Mine, int Theirs);
+    public sealed record SetLine(string Label, int Mine, int Theirs, int? TiebreakMine, int? TiebreakTheirs);
 
     public sealed record SetHistoryItem(
         Guid MatchId,
@@ -125,7 +125,7 @@ public sealed class StatsController(AppDbContext db) : ControllerBase
             match.Score,
             match.Won,
             string.IsNullOrWhiteSpace(match.Sport) ? Sports.Tennis : match.Sport,
-            ScoreSets.Parse(match.Score).Select(set => new SetLine(set.Label, set.Mine, set.Theirs)).ToList())).ToList());
+            ScoreSets.Parse(match.Score).Select(set => new SetLine(set.Label, set.Mine, set.Theirs, set.TiebreakMine, set.TiebreakTheirs)).ToList())).ToList());
     }
 
     [HttpGet("records")]

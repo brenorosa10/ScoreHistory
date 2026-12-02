@@ -243,6 +243,27 @@ export function suggestResult(entries: ScoreEntry[]): MatchResultChoice | null {
   return "draw";
 }
 
+/** Won, lost, or unfinished/split from the player's side. Tie-break points do not decide this. */
+export function setTone(home: number, away: number): "won" | "lost" | "even" {
+  if (home > away) {
+    return "won";
+  }
+  if (away > home) {
+    return "lost";
+  }
+  return "even";
+}
+
+export function setToneClass(tone: "won" | "lost" | "even"): string {
+  if (tone === "won") {
+    return "text-success";
+  }
+  if (tone === "lost") {
+    return "text-destructive";
+  }
+  return "text-warning";
+}
+
 /** Who took more sets, so the form can warn when the score contradicts the selected result. */
 export function resolveWinner(entries: ScoreEntry[]): "home" | "away" | null {
   let home = 0;

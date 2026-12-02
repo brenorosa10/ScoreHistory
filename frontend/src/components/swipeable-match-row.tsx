@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { MatchRecord } from "@/lib/api";
+import { ColoredScore } from "@/components/colored-score";
 import { SportBadge } from "@/components/sport-badge";
 import { formatShortDate } from "@/lib/format";
 import { courtApplies } from "@/lib/player-sports";
@@ -178,7 +179,7 @@ export function SwipeableMatchRow({
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <span className="text-sm font-semibold tabular-nums">{match.score}</span>
+            <ColoredScore score={match.score} className="max-w-28 justify-end text-sm font-semibold" />
             <ChevronRight className="size-4 text-muted-foreground" />
           </div>
         </Link>

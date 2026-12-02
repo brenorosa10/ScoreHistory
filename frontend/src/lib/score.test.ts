@@ -5,6 +5,7 @@ import {
   isRegulationSet,
   parseScore,
   resultMismatchMessage,
+  setTone,
   scoreFieldError,
   suggestResult,
   type ScoreEntry,
@@ -59,6 +60,20 @@ describe("regulation set scores", () => {
     expect(resultMismatchMessage(sets(score), "true")).toBe(
       "O placar aponta derrota, mas você marcou vitória.",
     );
+  });
+
+  it("colors a won set, a lost set, and a tied set separately from the tie-break", () => {
+    expect(setTone(7, 6)).toBe("won");
+    expect(setTone(6, 7)).toBe("lost");
+    expect(setTone(4, 4)).toBe("even");
+  });
+
+  it("keeps a 7-6 tie-break on the same set and a bracketed super tie-break as its own set", () => {
+    const entries = parseScore("6-4 7-6(7-4) [10-8]");
+    expect(entries).toHaveLength(3);
+    expect(entries[1]).toMatchObject({ kind: "set", home: "7", away: "6", tbHome: "7", tbAway: "4" });
+    expect(entries[2]).toMatchObject({ kind: "tiebreak", home: "10", away: "8" });
+    expect(formatScore(entries)).toBe("6-4 7-6(7-4) [10-8]");
   });
 
   it("keeps set tie-breaks in parentheses", () => {
