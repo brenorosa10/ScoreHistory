@@ -34,7 +34,10 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         string? OpponentWeaknesses,
         string? Sport,
         string? PartnerName,
-        string? SecondOpponentName);
+        Guid? PartnerId,
+        string? SecondOpponentName,
+        Guid? SecondOpponentId,
+        Guid? RacketId);
 
     public sealed record MatchResponse(
         Guid Id,
@@ -53,8 +56,16 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         string? OpponentWeaknesses,
         string Sport,
         string? PartnerName,
+        Guid? PartnerId,
         string? SecondOpponentName,
+        Guid? SecondOpponentId,
+        Guid? RacketId,
+        string? RacketName,
         IReadOnlyList<string> OpponentSports);
+
+    public sealed record BulkDeleteRequest(IReadOnlyList<Guid> Ids);
+
+    public sealed record RestoreMatchesRequest(IReadOnlyList<MatchResponse> Matches);
 
     [HttpGet]
     public async Task<ActionResult<PagedResult<MatchResponse>>> List(
@@ -72,9 +83,7 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         }
 
         var (resolvedPage, resolvedPageSize) = PageQuery.Normalize(page, pageSize);
-        var query = db.Matches
-            .Include(match => match.Opponent)
-            .Where(match => match.UserId == userId);
+        var query = MatchQuery().Where(match => match.UserId == userId);
 
         if (opponentId is not null)
         {
@@ -128,8 +137,7 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
             return Unauthorized();
         }
 
-        var match = await db.Matches
-            .Include(item => item.Opponent)
+        var match = await MatchQuery()
             .FirstOrDefaultAsync(item => item.Id == id && item.UserId == userId, cancellationToken);
         if (match is null)
         {
@@ -167,7 +175,10 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
             CourtType = prepared.CourtType!,
             Sport = prepared.Sport!,
             PartnerName = prepared.PartnerName,
+            PartnerId = prepared.PartnerId,
             SecondOpponentName = prepared.SecondOpponentName,
+            SecondOpponentId = prepared.SecondOpponentId,
+            RacketId = prepared.RacketId,
             PlayedAt = request.PlayedAt?.ToUniversalTime() ?? DateTime.UtcNow,
             Notes = TrimToNull(request.Notes),
             Strengths = TrimToNull(request.Strengths),
@@ -178,7 +189,8 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
 
         db.Matches.Add(match);
         await db.SaveChangesAsync(cancellationToken);
-        return Created($"/api/matches/{match.Id}", ToResponse(match));
+        var created = await MatchQuery().FirstAsync(item => item.Id == match.Id, cancellationToken);
+        return Created($"/api/matches/{match.Id}", ToResponse(created));
     }
 
     [HttpPut("{id:guid}")]
@@ -193,8 +205,7 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
             return Unauthorized();
         }
 
-        var match = await db.Matches
-            .Include(item => item.Opponent)
+        var match = await MatchQuery()
             .FirstOrDefaultAsync(item => item.Id == id && item.UserId == userId, cancellationToken);
         if (match is null)
         {
@@ -215,7 +226,10 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         match.CourtType = prepared.CourtType!;
         match.Sport = prepared.Sport!;
         match.PartnerName = prepared.PartnerName;
+        match.PartnerId = prepared.PartnerId;
         match.SecondOpponentName = prepared.SecondOpponentName;
+        match.SecondOpponentId = prepared.SecondOpponentId;
+        match.RacketId = prepared.RacketId;
         match.PlayedAt = request.PlayedAt?.ToUniversalTime() ?? match.PlayedAt;
         match.Notes = TrimToNull(request.Notes);
         match.Strengths = TrimToNull(request.Strengths);
@@ -224,7 +238,8 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         match.OpponentWeaknesses = TrimToNull(request.OpponentWeaknesses);
 
         await db.SaveChangesAsync(cancellationToken);
-        return Ok(ToResponse(match));
+        var updated = await MatchQuery().FirstAsync(item => item.Id == match.Id, cancellationToken);
+        return Ok(ToResponse(updated));
     }
 
     [HttpDelete("{id:guid}")]
@@ -249,7 +264,124 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         return NoContent();
     }
 
-    private async Task<(Opponent? Opponent, string? Sport, string? CourtType, string? PartnerName, string? SecondOpponentName, string? Error)> PrepareAsync(
+    [HttpPost("bulk-delete")]
+    public async Task<ActionResult<IReadOnlyList<MatchResponse>>> BulkDelete(
+        [FromBody] BulkDeleteRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = CurrentUser.GetId(User);
+        if (userId is null)
+        {
+            return Unauthorized();
+        }
+
+        var ids = request.Ids?.Distinct().ToArray() ?? [];
+        if (ids.Length == 0)
+        {
+            return BadRequest(new { message = "Selecione ao menos uma partida." });
+        }
+
+        var matches = await MatchQuery()
+            .Where(item => item.UserId == userId && ids.Contains(item.Id))
+            .ToListAsync(cancellationToken);
+        var snapshots = matches.Select(ToResponse).ToList();
+        db.Matches.RemoveRange(matches);
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(snapshots);
+    }
+
+    [HttpPost("restore")]
+    public async Task<IActionResult> Restore(
+        [FromBody] RestoreMatchesRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = CurrentUser.GetId(User);
+        if (userId is null)
+        {
+            return Unauthorized();
+        }
+
+        foreach (var item in request.Matches ?? [])
+        {
+            var exists = await db.Matches.AnyAsync(match => match.Id == item.Id, cancellationToken);
+            if (exists)
+            {
+                continue;
+            }
+
+            var opponent = await db.Opponents.FirstOrDefaultAsync(
+                opponent => opponent.Id == item.OpponentId && opponent.UserId == userId,
+                cancellationToken);
+            if (opponent is null)
+            {
+                return BadRequest(new { message = "Não foi possível desfazer: o adversário não existe mais." });
+            }
+
+            Guid? partnerId = null;
+            if (item.PartnerId is Guid partner)
+            {
+                partnerId = await db.Opponents.AnyAsync(
+                    row => row.Id == partner && row.UserId == userId,
+                    cancellationToken)
+                    ? partner
+                    : null;
+            }
+
+            Guid? secondId = null;
+            if (item.SecondOpponentId is Guid second)
+            {
+                secondId = await db.Opponents.AnyAsync(
+                    row => row.Id == second && row.UserId == userId,
+                    cancellationToken)
+                    ? second
+                    : null;
+            }
+
+            Guid? racketId = null;
+            if (item.RacketId is Guid racket)
+            {
+                racketId = await db.Rackets.AnyAsync(
+                    row => row.Id == racket && row.UserId == userId,
+                    cancellationToken)
+                    ? racket
+                    : null;
+            }
+
+            db.Matches.Add(new Match
+            {
+                Id = item.Id,
+                UserId = userId.Value,
+                OpponentId = opponent.Id,
+                PlayedAt = item.PlayedAt.ToUniversalTime(),
+                Score = item.Score,
+                Won = item.Won,
+                CourtType = item.CourtType,
+                Sport = string.IsNullOrWhiteSpace(item.Sport) ? Sports.Tennis : item.Sport,
+                PartnerName = TrimToNull(item.PartnerName),
+                PartnerId = partnerId,
+                SecondOpponentName = TrimToNull(item.SecondOpponentName),
+                SecondOpponentId = secondId,
+                RacketId = racketId,
+                Notes = TrimToNull(item.Notes),
+                Strengths = TrimToNull(item.Strengths),
+                Weaknesses = TrimToNull(item.Weaknesses),
+                OpponentStrengths = TrimToNull(item.OpponentStrengths),
+                OpponentWeaknesses = TrimToNull(item.OpponentWeaknesses),
+            });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return NoContent();
+    }
+
+    private IQueryable<Match> MatchQuery() =>
+        db.Matches
+            .Include(match => match.Opponent)
+            .Include(match => match.Partner)
+            .Include(match => match.SecondOpponent)
+            .Include(match => match.Racket);
+
+    private async Task<(Opponent? Opponent, string? Sport, string? CourtType, string? PartnerName, Guid? PartnerId, string? SecondOpponentName, Guid? SecondOpponentId, Guid? RacketId, string? Error)> PrepareAsync(
         Guid userId,
         MatchRequest request,
         CancellationToken cancellationToken)
@@ -257,19 +389,19 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         var sport = string.IsNullOrWhiteSpace(request.Sport) ? Sports.Tennis : Sports.Normalize(request.Sport);
         if (sport is null)
         {
-            return (null, null, null, null, null, "Esporte inválido.");
+            return (null, null, null, null, null, null, null, null, "Esporte inválido.");
         }
 
         var user = await db.Users.FirstOrDefaultAsync(item => item.Id == userId, cancellationToken);
         if (user is not null && !Sports.Contains(user.Sports, sport))
         {
-            return (null, null, null, null, null, "Esse esporte não está no seu perfil.");
+            return (null, null, null, null, null, null, null, null, "Esse esporte não está no seu perfil.");
         }
 
         var scoreError = ScoreRules.Validate(request.Score, request.Won, sport);
         if (scoreError is not null)
         {
-            return (null, null, null, null, null, scoreError);
+            return (null, null, null, null, null, null, null, null, scoreError);
         }
 
         string courtType;
@@ -277,7 +409,7 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         {
             if (request.CourtType is null || !CourtTypes.Contains(request.CourtType))
             {
-                return (null, null, null, null, null, "Tipo de quadra inválido.");
+                return (null, null, null, null, null, null, null, null, "Tipo de quadra inválido.");
             }
 
             courtType = request.CourtType;
@@ -292,7 +424,7 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
             cancellationToken);
         if (opponent is null)
         {
-            return (null, null, null, null, null, "Adversário não encontrado.");
+            return (null, null, null, null, null, null, null, null, "Adversário não encontrado.");
         }
 
         if (!Sports.Contains(opponent.Sports, sport))
@@ -300,9 +432,70 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
             opponent.Sports = Sports.Add(opponent.Sports, sport);
         }
 
-        var partner = Sports.IsDoublesSport(sport) ? TrimToNull(request.PartnerName) : null;
-        var second = Sports.IsDoublesSport(sport) ? TrimToNull(request.SecondOpponentName) : null;
-        return (opponent, sport, courtType, partner, second, null);
+        Guid? racketId = null;
+        if (request.RacketId is Guid requestedRacket)
+        {
+            var ownsRacket = await db.Rackets.AnyAsync(
+                racket => racket.Id == requestedRacket && racket.UserId == userId,
+                cancellationToken);
+            if (!ownsRacket)
+            {
+                return (null, null, null, null, null, null, null, null, "Raquete não encontrada.");
+            }
+
+            racketId = requestedRacket;
+        }
+
+        string? partnerName = null;
+        Guid? partnerId = null;
+        string? secondName = null;
+        Guid? secondId = null;
+        if (Sports.IsDoublesSport(sport))
+        {
+            (partnerId, partnerName, var partnerError) = await ResolvePlayerAsync(
+                userId, request.PartnerId, request.PartnerName, sport, cancellationToken);
+            if (partnerError is not null)
+            {
+                return (null, null, null, null, null, null, null, null, partnerError);
+            }
+
+            (secondId, secondName, var secondError) = await ResolvePlayerAsync(
+                userId, request.SecondOpponentId, request.SecondOpponentName, sport, cancellationToken);
+            if (secondError is not null)
+            {
+                return (null, null, null, null, null, null, null, null, secondError);
+            }
+        }
+
+        return (opponent, sport, courtType, partnerName, partnerId, secondName, secondId, racketId, null);
+    }
+
+    private async Task<(Guid? Id, string? Name, string? Error)> ResolvePlayerAsync(
+        Guid userId,
+        Guid? requestedId,
+        string? requestedName,
+        string sport,
+        CancellationToken cancellationToken)
+    {
+        if (requestedId is not Guid playerId)
+        {
+            return (null, TrimToNull(requestedName), null);
+        }
+
+        var player = await db.Opponents.FirstOrDefaultAsync(
+            item => item.Id == playerId && item.UserId == userId,
+            cancellationToken);
+        if (player is null)
+        {
+            return (null, null, "Jogador não encontrado.");
+        }
+
+        if (!Sports.Contains(player.Sports, sport))
+        {
+            player.Sports = Sports.Add(player.Sports, sport);
+        }
+
+        return (player.Id, player.Name, null);
     }
 
     private static MatchResponse ToResponse(Match match) =>
@@ -322,8 +515,12 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
             match.OpponentStrengths,
             match.OpponentWeaknesses,
             string.IsNullOrWhiteSpace(match.Sport) ? Sports.Tennis : match.Sport,
-            match.PartnerName,
-            match.SecondOpponentName,
+            match.Partner?.Name ?? match.PartnerName,
+            match.PartnerId,
+            match.SecondOpponent?.Name ?? match.SecondOpponentName,
+            match.SecondOpponentId,
+            match.RacketId,
+            match.Racket?.Name,
             Sports.Parse(match.Opponent?.Sports));
 
     private static string? TrimToNull(string? value) =>

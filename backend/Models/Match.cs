@@ -11,7 +11,10 @@ public sealed class Match
     public required string CourtType { get; set; }
     public string Sport { get; set; } = "Tênis";
     public string? PartnerName { get; set; }
+    public Guid? PartnerId { get; set; }
     public string? SecondOpponentName { get; set; }
+    public Guid? SecondOpponentId { get; set; }
+    public Guid? RacketId { get; set; }
     public string? Notes { get; set; }
     public string? Strengths { get; set; }
     public string? Weaknesses { get; set; }
@@ -19,4 +22,7 @@ public sealed class Match
     public string? OpponentWeaknesses { get; set; }
 
     public Opponent? Opponent { get; set; }
+    public Opponent? Partner { get; set; }
+    public Opponent? SecondOpponent { get; set; }
+    public Racket? Racket { get; set; }
 }

@@ -6,15 +6,19 @@ import { MatchForm } from "@/components/match-form";
 
 vi.stubGlobal(
   "fetch",
-  vi.fn(async () =>
-    Response.json({
+  vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes("/api/rackets")) {
+      return Response.json([]);
+    }
+    return Response.json({
       items: [],
       page: 1,
       pageSize: 50,
       totalCount: 0,
       totalPages: 0,
-    }),
-  ),
+    });
+  }),
 );
 
 function renderForm(
@@ -57,6 +61,7 @@ describe("MatchForm score feedback", () => {
     fireEvent.click(screen.getByRole("button", { name: "Set" }));
     fireEvent.change(screen.getByLabelText("2º set — seus games"), { target: { value: "5" } });
     fireEvent.change(screen.getByLabelText("2º set — games do adversário"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Vitória" }));
     fireEvent.click(screen.getByRole("button", { name: "Salvar partida" }));
 
     expect(

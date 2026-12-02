@@ -224,6 +224,12 @@ static async Task EnsureSchemaAsync(IServiceProvider services)
             ALTER TABLE matches ADD COLUMN IF NOT EXISTS "Sport" character varying(32) NOT NULL DEFAULT 'Tênis';
             ALTER TABLE matches ADD COLUMN IF NOT EXISTS "PartnerName" character varying(120);
             ALTER TABLE matches ADD COLUMN IF NOT EXISTS "SecondOpponentName" character varying(120);
+            ALTER TABLE matches ADD COLUMN IF NOT EXISTS "PartnerId" uuid;
+            ALTER TABLE matches ADD COLUMN IF NOT EXISTS "SecondOpponentId" uuid;
+            ALTER TABLE matches ADD COLUMN IF NOT EXISTS "RacketId" uuid;
+            CREATE INDEX IF NOT EXISTS "IX_matches_PartnerId" ON matches ("PartnerId");
+            CREATE INDEX IF NOT EXISTS "IX_matches_SecondOpponentId" ON matches ("SecondOpponentId");
+            CREATE INDEX IF NOT EXISTS "IX_matches_RacketId" ON matches ("RacketId");
 
             CREATE TABLE IF NOT EXISTS ball_cans (
                 "Id" uuid NOT NULL,

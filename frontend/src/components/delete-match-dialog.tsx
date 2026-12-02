@@ -9,9 +9,10 @@ type DeleteMatchDialogProps = {
   open: boolean;
   onClose: () => void;
   onDeleted?: () => void | Promise<void>;
+  description?: string;
 };
 
-export function DeleteMatchDialog({ match, open, onClose, onDeleted }: DeleteMatchDialogProps) {
+export function DeleteMatchDialog({ match, open, onClose, onDeleted, description }: DeleteMatchDialogProps) {
   const queryClient = useQueryClient();
 
   const mutation = useMutation({
@@ -40,7 +41,8 @@ export function DeleteMatchDialog({ match, open, onClose, onDeleted }: DeleteMat
       title="Excluir partida?"
       description={
         match
-          ? `A partida contra ${match.opponentName} (${match.score}) será removida do histórico. Esta ação não pode ser desfeita.`
+          ? (description ??
+            `A partida contra ${match.opponentName} (${match.score}) será removida do histórico. Esta ação não pode ser desfeita.`)
           : undefined
       }
     >

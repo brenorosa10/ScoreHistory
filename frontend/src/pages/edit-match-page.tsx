@@ -104,8 +104,11 @@ function toFormValues(match: MatchRecord): MatchFormValues {
   return {
     sport: normalizeRacketSport(match.sport),
     opponentId: match.opponentId,
+    partnerId: match.partnerId ?? "",
     partnerName: match.partnerName ?? "",
+    secondOpponentId: match.secondOpponentId ?? "",
     secondOpponentName: match.secondOpponentName ?? "",
+    racketId: match.racketId ?? "",
     sets: parseScore(match.score),
     won: match.won === true ? "true" : match.won === false ? "false" : "draw",
     courtType: COURT_TYPE_OPTIONS.includes(

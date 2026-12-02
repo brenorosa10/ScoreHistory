@@ -53,6 +53,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 .WithMany()
                 .HasForeignKey(match => match.OpponentId)
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(match => match.Partner)
+                .WithMany()
+                .HasForeignKey(match => match.PartnerId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(match => match.SecondOpponent)
+                .WithMany()
+                .HasForeignKey(match => match.SecondOpponentId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(match => match.Racket)
+                .WithMany()
+                .HasForeignKey(match => match.RacketId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<Racket>(entity =>

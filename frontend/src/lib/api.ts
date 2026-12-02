@@ -166,7 +166,11 @@ export type MatchRecord = {
   opponentWeaknesses: string | null;
   sport?: string;
   partnerName?: string | null;
+  partnerId?: string | null;
   secondOpponentName?: string | null;
+  secondOpponentId?: string | null;
+  racketId?: string | null;
+  racketName?: string | null;
   opponentSports?: string[];
 };
 
@@ -183,7 +187,10 @@ export type MatchPayload = {
   opponentWeaknesses?: string;
   sport?: string;
   partnerName?: string;
+  partnerId?: string | null;
   secondOpponentName?: string;
+  secondOpponentId?: string | null;
+  racketId?: string | null;
 };
 
 export const DEFAULT_PAGE_SIZE = 10;
@@ -447,6 +454,26 @@ export async function updateMatch(id: string, payload: MatchPayload): Promise<Ma
     body: JSON.stringify(payload),
   });
   return parseJson(response, "Não foi possível atualizar a partida.");
+}
+
+export async function deleteMatches(ids: string[]): Promise<MatchRecord[]> {
+  const response = await fetch(`${API_URL}/api/matches/bulk-delete`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ ids }),
+  });
+  return parseJson(response, "Não foi possível excluir as partidas.");
+}
+
+export async function restoreMatches(matches: MatchRecord[]): Promise<void> {
+  const response = await fetch(`${API_URL}/api/matches/restore`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ matches }),
+  });
+  if (!response.ok) {
+    throw new ApiError(await readError(response, "Não foi possível desfazer a exclusão."), response.status);
+  }
 }
 
 export async function deleteMatch(id: string): Promise<void> {

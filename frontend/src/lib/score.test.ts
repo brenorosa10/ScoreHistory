@@ -6,6 +6,7 @@ import {
   parseScore,
   resultMismatchMessage,
   scoreFieldError,
+  suggestResult,
   type ScoreEntry,
 } from "@/lib/score";
 
@@ -65,6 +66,16 @@ describe("regulation set scores", () => {
     expect(formatScore(parseScore(score))).toBe(score);
     expect(scoreFieldError(sets(score))).toBeNull();
     expect(scoreFieldError(sets("7-6(5)"))).toBeNull();
+  });
+});
+
+describe("suggested result", () => {
+  it("uses sets, then games when the sets are split", () => {
+    expect(suggestResult(sets("4-1"))).toBe("true");
+    expect(suggestResult(sets("1-4"))).toBe("false");
+    expect(suggestResult(sets("6-4 3-6"))).toBe("false");
+    expect(suggestResult(sets("6-4 4-6"))).toBe("draw");
+    expect(suggestResult(sets("0-0"))).toBeNull();
   });
 });
 

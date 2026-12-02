@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, Search, UserPlus } from "lucide-react";
+import { Check, ChevronDown, Search, UserPlus, X } from "lucide-react";
 import { useState } from "react";
 import { OpponentForm } from "@/components/opponent-form";
 import { Button } from "@/components/ui/button";
@@ -23,9 +23,18 @@ type OpponentPickerProps = {
   sport?: string;
   onChange: (opponentId: string) => void;
   invalid?: boolean;
+  emptyLabel?: string;
+  clearable?: boolean;
 };
 
-export function OpponentPicker({ value, sport, onChange, invalid }: OpponentPickerProps) {
+export function OpponentPicker({
+  value,
+  sport,
+  onChange,
+  invalid,
+  emptyLabel = "Selecionar adversário",
+  clearable = false,
+}: OpponentPickerProps) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -68,14 +77,19 @@ export function OpponentPicker({ value, sport, onChange, invalid }: OpponentPick
 
   return (
     <>
+      <div
+        className={cn(
+          "flex w-full items-center gap-1 rounded-xl border border-input bg-background p-1.5 shadow-xs",
+          invalid && "border-destructive ring-[3px] ring-destructive/20",
+        )}
+      >
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-invalid={invalid ? true : undefined}
         className={cn(
-          "flex w-full items-center gap-3 rounded-xl border border-input bg-background p-2.5 text-left shadow-xs transition-colors outline-none",
+          "flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-left transition-colors outline-none",
           "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-accent",
-          "aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/20",
         )}
       >
         {selected ? (
@@ -95,11 +109,22 @@ export function OpponentPicker({ value, sport, onChange, invalid }: OpponentPick
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
               <UserPlus className="size-4" />
             </span>
-            <span className="flex-1 text-sm text-muted-foreground">Selecionar adversário</span>
+            <span className="flex-1 text-sm text-muted-foreground">{emptyLabel}</span>
           </>
         )}
         <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
       </button>
+        {clearable && value ? (
+          <button
+            type="button"
+            aria-label="Limpar seleção"
+            className="grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted"
+            onClick={() => onChange("")}
+          >
+            <X className="size-4" />
+          </button>
+        ) : null}
+      </div>
 
       <Dialog
         open={open}
