@@ -7,10 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { downloadMatchExport, type StatsQuery } from "@/lib/api";
-import { recordSummary, WIN_RATE_HINT } from "@/lib/record";
-import { meQueryOptions, statsQueryOptions } from "@/lib/queries";
+import { downloadMatchExport, type OpponentRecord, type StatsQuery } from "@/lib/api";
+import { h2hScore, recordSummary, WIN_RATE_HINT, winRateTone } from "@/lib/record";
+import { meQueryOptions, recordBoardQueryOptions, statsQueryOptions } from "@/lib/queries";
 import { sportsOrTennis } from "@/lib/player-sports";
+import { cn } from "@/lib/utils";
 
 const SURFACES = ["Saibro", "Rápida", "Grama", "Areia"] as const;
 
@@ -30,6 +31,7 @@ export function StatsPage() {
     to: period === "range" ? to || undefined : undefined,
   };
   const { data, isPending, isError } = useQuery(statsQueryOptions(query));
+  const { data: board } = useQuery(recordBoardQueryOptions(query));
 
   async function exportFile(kind: "csv" | "xlsx") {
     setExportError(null);
@@ -92,15 +94,30 @@ export function StatsPage() {
         {isPending ? <p className="text-sm text-muted-foreground">Carregando…</p> : null}
         {isError ? <p className="text-sm text-destructive">Não foi possível carregar as estatísticas.</p> : null}
         {data ? (
-          <section className="grid gap-3 rounded-2xl border bg-card p-4 shadow-xs">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Aproveitamento</p>
-            <p className="text-4xl font-bold tabular-nums">{data.winRate}%</p>
-            <p className="text-sm text-muted-foreground">
-              {data.played === 0 ? "Nenhuma partida no filtro" : recordSummary(data.wins, data.draws, data.losses)}
-            </p>
-            <p className="text-[0.65rem] text-muted-foreground">{WIN_RATE_HINT}</p>
-            <WinRateChart points={data.series} />
-          </section>
+          <>
+            <section className="grid grid-cols-3 gap-2">
+              <SummaryCard label="Vitórias" value={data.wins} tone="success" />
+              <SummaryCard label="Derrotas" value={data.losses} tone="destructive" />
+              <SummaryCard label="Empates" value={data.draws} tone="warning" />
+            </section>
+            <section className="grid gap-3 rounded-2xl border bg-card p-4 shadow-xs">
+              <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Aproveitamento</p>
+              <p className={cn("text-4xl font-bold tabular-nums", winRateClass(data.winRate, data.played))}>
+                {data.winRate}%
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {data.played === 0 ? "Nenhuma partida no filtro" : recordSummary(data.wins, data.draws, data.losses)}
+              </p>
+              <p className="text-[0.65rem] text-muted-foreground">{WIN_RATE_HINT}</p>
+              <WinRateChart points={data.series} />
+            </section>
+            <section className="grid gap-3">
+              <h2 className="text-base font-semibold">Com quem você mais ganha</h2>
+              <RecordList items={board?.mostWins ?? []} empty="Ainda não há vitórias neste filtro." tone="success" />
+              <h2 className="text-base font-semibold">Com quem você mais perde</h2>
+              <RecordList items={board?.mostLosses ?? []} empty="Ainda não há derrotas neste filtro." tone="destructive" />
+            </section>
+          </>
         ) : null}
 
         <section className="grid gap-2">
@@ -120,5 +137,74 @@ export function StatsPage() {
         </section>
       </main>
     </>
+  );
+}
+
+function winRateClass(winRate: number, played: number): string {
+  const tone = winRateTone(winRate, played);
+  if (tone === "high") {
+    return "text-success";
+  }
+  if (tone === "mid") {
+    return "text-warning";
+  }
+  if (tone === "low") {
+    return "text-destructive";
+  }
+  return "text-foreground";
+}
+
+function SummaryCard({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number;
+  tone: "success" | "destructive" | "warning";
+}) {
+  const toneClass =
+    tone === "success"
+      ? "bg-success/15 text-success"
+      : tone === "destructive"
+        ? "bg-destructive/15 text-destructive"
+        : "bg-warning/15 text-warning";
+  return (
+    <div className={cn("grid min-w-0 gap-1 rounded-2xl p-3", toneClass)}>
+      <p className="text-2xl leading-none font-bold tabular-nums">{value}</p>
+      <p className="text-xs font-medium">{label}</p>
+    </div>
+  );
+}
+
+function RecordList({
+  items,
+  empty,
+  tone,
+}: {
+  items: OpponentRecord[];
+  empty: string;
+  tone: "success" | "destructive";
+}) {
+  if (items.length === 0) {
+    return <p className="text-sm text-muted-foreground">{empty}</p>;
+  }
+  return (
+    <ul className="grid gap-2">
+      {items.map((item) => (
+        <li key={item.opponentId}>
+          <Link
+            to="/adversarios/$opponentId"
+            params={{ opponentId: item.opponentId }}
+            className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border bg-card px-3 py-2 text-sm"
+          >
+            <span className="min-w-0 flex-1 truncate font-medium">{item.name}</span>
+            <span className={cn("shrink-0 font-semibold tabular-nums", tone === "success" ? "text-success" : "text-destructive")}>
+              {h2hScore(item.wins, item.losses, item.draws)}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -14,14 +14,18 @@ export function WinRateChart({ points }: { points: Point[] }) {
     return { x, y, ...point };
   });
   const line = coords.map((point) => `${point.x},${point.y}`).join(" ");
+  const baseline = pad + ((100 - 50) * (height - pad * 2)) / 100;
+  const area = `${coords[0]?.x},${height - pad} ${line} ${coords[coords.length - 1]?.x},${height - pad}`;
 
   return (
     <figure className="grid gap-2">
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Evolução do aproveitamento" className="w-full">
         <line x1={pad} y1={height - pad} x2={width - pad} y2={height - pad} className="stroke-border" />
+        <line x1={pad} y1={baseline} x2={width - pad} y2={baseline} className="stroke-warning" strokeDasharray="4 4" />
+        <polygon points={area} className="fill-primary/20" />
         <polyline fill="none" stroke="currentColor" strokeWidth="2.5" points={line} className="text-primary" />
         {coords.map((point) => (
-          <circle key={`${point.label}-${point.x}`} cx={point.x} cy={point.y} r="3" className="fill-primary" />
+          <circle key={`${point.label}-${point.x}`} cx={point.x} cy={point.y} r="3.5" className="fill-success stroke-card" strokeWidth="1.5" />
         ))}
       </svg>
       <figcaption className="flex justify-between text-[0.65rem] text-muted-foreground">

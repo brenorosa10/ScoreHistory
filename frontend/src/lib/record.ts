@@ -21,6 +21,20 @@ export function winRatePercent(wins: number, losses: number): number {
 
 export const WIN_RATE_HINT = "Empates não entram neste %";
 
+/** Color band for a win rate. Draws stay out of the percentage. */
+export function winRateTone(winRate: number, played: number): "high" | "mid" | "low" | "none" {
+  if (played <= 0) {
+    return "none";
+  }
+  if (winRate >= 60) {
+    return "high";
+  }
+  if (winRate >= 45) {
+    return "mid";
+  }
+  return "low";
+}
+
 function countLabel(count: number, singular: string, plural: string): string {
   return `${count} ${count === 1 ? singular : plural}`;
 }

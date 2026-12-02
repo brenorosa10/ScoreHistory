@@ -24,6 +24,10 @@ public sealed class StatsController(AppDbContext db) : ControllerBase
         DateTime To,
         IReadOnlyList<SeriesPoint> Series);
 
+    public sealed record OpponentRecord(Guid OpponentId, string Name, int Played, int Wins, int Losses, int Draws);
+
+    public sealed record RecordBoard(IReadOnlyList<OpponentRecord> MostWins, IReadOnlyList<OpponentRecord> MostLosses);
+
     public sealed record SetLine(string Label, int Mine, int Theirs);
 
     public sealed record SetHistoryItem(
@@ -122,6 +126,84 @@ public sealed class StatsController(AppDbContext db) : ControllerBase
             match.Won,
             string.IsNullOrWhiteSpace(match.Sport) ? Sports.Tennis : match.Sport,
             ScoreSets.Parse(match.Score).Select(set => new SetLine(set.Label, set.Mine, set.Theirs)).ToList())).ToList());
+    }
+
+    [HttpGet("records")]
+    public async Task<ActionResult<RecordBoard>> Records(
+        [FromQuery] string? period,
+        [FromQuery] DateTime? from,
+        [FromQuery] DateTime? to,
+        [FromQuery] string? sport,
+        [FromQuery] string? surface,
+        CancellationToken cancellationToken)
+    {
+        var userId = CurrentUser.GetId(User);
+        if (userId is null)
+        {
+            return Unauthorized();
+        }
+
+        var sportFilter = Sports.Normalize(sport);
+        if (!string.IsNullOrWhiteSpace(sport) && sportFilter is null)
+        {
+            return BadRequest(new { message = "Esporte inválido." });
+        }
+
+        var (start, end) = ResolveWindow(period, from, to);
+        var query = db.Matches.Where(match => match.UserId == userId && match.PlayedAt >= start && match.PlayedAt < end);
+        if (sportFilter is not null)
+        {
+            query = query.Where(match => match.Sport == sportFilter);
+        }
+
+        var rows = await query
+            .Select(match => new
+            {
+                match.OpponentId,
+                Name = match.Opponent!.Name,
+                match.Won,
+                match.Surface,
+                match.CourtType,
+            })
+            .ToListAsync(cancellationToken);
+
+        if (!string.IsNullOrWhiteSpace(surface))
+        {
+            if (surface == "__none__")
+            {
+                rows = rows.Where(row => Surfaces.Effective(row.Surface, row.CourtType) is null).ToList();
+            }
+            else
+            {
+                var wanted = Surfaces.Normalize(surface);
+                rows = rows.Where(row => Surfaces.Effective(row.Surface, row.CourtType) == wanted).ToList();
+            }
+        }
+
+        var grouped = rows
+            .GroupBy(match => new { match.OpponentId, match.Name })
+            .Select(group => new OpponentRecord(
+                group.Key.OpponentId,
+                group.Key.Name,
+                group.Count(),
+                group.Count(match => match.Won == true),
+                group.Count(match => match.Won == false),
+                group.Count(match => match.Won == null)))
+            .ToList();
+
+        var wins = grouped
+            .Where(item => item.Wins > 0)
+            .OrderByDescending(item => item.Wins)
+            .ThenByDescending(item => item.Wins - item.Losses)
+            .Take(5)
+            .ToList();
+        var losses = grouped
+            .Where(item => item.Losses > 0)
+            .OrderByDescending(item => item.Losses)
+            .ThenBy(item => item.Wins - item.Losses)
+            .Take(5)
+            .ToList();
+        return Ok(new RecordBoard(wins, losses));
     }
 
     public static (DateTime Start, DateTime End) ResolveWindow(string? period, DateTime? from, DateTime? to)

@@ -14,6 +14,7 @@ import {
   getStoredToken,
   getGoals,
   getOpponentSets,
+  getRecordBoard,
   getStats,
   listMatches,
   listOpponents,
@@ -145,6 +146,12 @@ export const statsQueryOptions = (params: StatsQuery) =>
   queryOptions({
     queryKey: [...statsQueryKey, params] as const,
     queryFn: () => getStats(params),
+  });
+
+export const recordBoardQueryOptions = (params: StatsQuery) =>
+  queryOptions({
+    queryKey: [...statsQueryKey, "records", params] as const,
+    queryFn: () => getRecordBoard(params),
   });
 
 export const opponentSetsQueryOptions = (opponentId: string) =>
