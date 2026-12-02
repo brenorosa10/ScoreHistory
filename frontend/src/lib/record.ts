@@ -36,6 +36,20 @@ export function recordSummary(wins: number, draws: number, losses: number): stri
   return parts.join(" · ");
 }
 
+/** How the player stands against this opponent. No matches stays neutral. */
+export function h2hTone(wins: number, losses: number, played: number): "ahead" | "tied" | "behind" | "none" {
+  if (played <= 0) {
+    return "none";
+  }
+  if (wins > losses) {
+    return "ahead";
+  }
+  if (losses > wins) {
+    return "behind";
+  }
+  return "tied";
+}
+
 export function h2hScore(wins: number, losses: number, draws: number): string {
   if (draws <= 0) {
     return `${wins}-${losses}`;
