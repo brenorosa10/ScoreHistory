@@ -32,6 +32,7 @@ import { SportsOnboardingPage } from "@/pages/sports-onboarding-page";
 import { StatsPage } from "@/pages/stats-page";
 import { InvitePage } from "@/pages/invite-page";
 import { NewTournamentPage } from "@/pages/new-tournament-page";
+import { EditTournamentPage } from "@/pages/edit-tournament-page";
 import { TournamentDetailPage } from "@/pages/tournament-detail-page";
 import { TournamentsPage } from "@/pages/tournaments-page";
 import { NewRacketPage } from "@/pages/new-racket-page";
@@ -303,6 +304,12 @@ const newTournamentRoute = createRoute({
   component: NewTournamentPage,
 });
 
+const editTournamentRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/torneios/$tournamentId/editar",
+  component: EditTournamentPage,
+});
+
 const tournamentDetailRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/torneios/$tournamentId",
@@ -331,6 +338,7 @@ const routeTree = rootRoute.addChildren([
     editMatchRoute,
     tournamentsRoute,
     newTournamentRoute,
+    editTournamentRoute,
     tournamentDetailRoute,
   ]),
   inviteRoute,

@@ -644,7 +644,7 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
         var rows = new List<(int A, int B, string Score, int Winner)>();
         foreach (var match in matches)
         {
-            if (match.Score is null || match.WinnerParticipantId is null || match.ParticipantAId is null || match.ParticipantBId is null)
+            if (match.Voided || match.Score is null || match.WinnerParticipantId is null || match.ParticipantAId is null || match.ParticipantBId is null)
             {
                 continue;
             }
@@ -712,7 +712,9 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
                         item.Seed,
                         item.IsOwner,
                         linked = item.LinkedUserId is not null,
-                        tournamentOnly = item.OpponentId is null && !item.IsOwner
+                        tournamentOnly = item.OpponentId is null && !item.IsOwner,
+                        item.Withdrawn,
+                        item.WithdrawalMode
                     }),
                     matches = fixtures.Select(item => new
                     {
@@ -725,8 +727,9 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
                         item.WinnerParticipantId,
                         item.Score,
                         item.Bye,
-                        canEdit = tournament.OwnerUserId == userId || people.Any(person =>
-                            (person.Id == item.ParticipantAId || person.Id == item.ParticipantBId) && person.LinkedUserId == userId)
+                        item.Walkover,
+                        canEdit = !item.Walkover && (tournament.OwnerUserId == userId || people.Any(person =>
+                            (person.Id == item.ParticipantAId || person.Id == item.ParticipantBId) && person.LinkedUserId == userId))
                     }),
                     standings
                 };

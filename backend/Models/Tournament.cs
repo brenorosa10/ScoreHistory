@@ -46,6 +46,8 @@ public sealed class TournamentParticipant
     public Guid? LinkedUserId { get; set; }
     public bool IsOwner { get; set; }
     public int Seed { get; set; }
+    public bool Withdrawn { get; set; }
+    public string? WithdrawalMode { get; set; }
 }
 
 public sealed class TournamentMatch
@@ -61,5 +63,7 @@ public sealed class TournamentMatch
     public Guid? WinnerParticipantId { get; set; }
     public string? Score { get; set; }
     public bool Bye { get; set; }
+    public bool Walkover { get; set; }
+    public bool Voided { get; set; }
     public Guid? HistoryMatchId { get; set; }
 }
