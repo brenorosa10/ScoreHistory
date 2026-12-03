@@ -443,6 +443,11 @@ static async Task EnsureSchemaAsync(IServiceProvider services)
             FROM tournament_categories c
             WHERE m."CategoryId" IS NULL AND c."TournamentId" = m."TournamentId" AND c."SortOrder" = 0;
 
+            ALTER TABLE tournament_participants ADD COLUMN IF NOT EXISTS "Withdrawn" boolean NOT NULL DEFAULT false;
+            ALTER TABLE tournament_participants ADD COLUMN IF NOT EXISTS "WithdrawalMode" character varying(16);
+            ALTER TABLE tournament_matches ADD COLUMN IF NOT EXISTS "Walkover" boolean NOT NULL DEFAULT false;
+            ALTER TABLE tournament_matches ADD COLUMN IF NOT EXISTS "Voided" boolean NOT NULL DEFAULT false;
+
             INSERT INTO ball_cans ("Id", "UserId", "Name", "CanPrice", "LastOpenedAt", "SortOrder")
             SELECT gen_random_uuid(), finance."UserId", finance."BallName", finance."BallCanPrice", finance."LastBallCanOpenedAt", 0
             FROM user_finance finance

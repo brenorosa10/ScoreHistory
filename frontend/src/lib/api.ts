@@ -1081,6 +1081,8 @@ export type TournamentParticipant = {
   isOwner: boolean;
   linked: boolean;
   tournamentOnly: boolean;
+  withdrawn?: boolean;
+  withdrawalMode?: string | null;
 };
 
 export type TournamentFixture = {
@@ -1093,6 +1095,7 @@ export type TournamentFixture = {
   winnerParticipantId?: string | null;
   score?: string | null;
   bye: boolean;
+  walkover?: boolean;
   canEdit: boolean;
 };
 
@@ -1187,6 +1190,46 @@ export async function createTournament(payload: {
 export async function deleteTournament(id: string): Promise<void> {
   const response = await fetch(`${API_URL}/api/tournaments/${id}`, { method: "DELETE", headers: authHeaders() });
   if (!response.ok) throw new ApiError(await readError(response, "Não foi possível excluir o torneio."), response.status);
+}
+
+export async function updateTournament(id: string, payload: { name: string; sport?: string; surface?: string; startsOn?: string | null; endsOn?: string | null; bestOf?: number | null }): Promise<void> {
+  const response = await fetch(`${API_URL}/api/tournaments/${id}`, { method: "PUT", headers: authHeaders(), body: JSON.stringify(payload) });
+  if (!response.ok) throw new ApiError(await readError(response, "Não foi possível salvar o torneio."), response.status);
+}
+
+export async function addTournamentCategory(id: string, payload: { name: string; format: "single" | "robin"; bestOf?: number | null }): Promise<void> {
+  const response = await fetch(`${API_URL}/api/tournaments/${id}/categories`, { method: "POST", headers: authHeaders(), body: JSON.stringify(payload) });
+  if (!response.ok) throw new ApiError(await readError(response, "Não foi possível criar a categoria."), response.status);
+}
+
+export async function updateTournamentCategory(id: string, categoryId: string, payload: { name: string; format: string; bestOf?: number | null }): Promise<void> {
+  const response = await fetch(`${API_URL}/api/tournaments/${id}/categories/${categoryId}`, { method: "PUT", headers: authHeaders(), body: JSON.stringify(payload) });
+  if (!response.ok) throw new ApiError(await readError(response, "Não foi possível atualizar a categoria."), response.status);
+}
+
+export async function deleteTournamentCategory(id: string, categoryId: string): Promise<void> {
+  const response = await fetch(`${API_URL}/api/tournaments/${id}/categories/${categoryId}`, { method: "DELETE", headers: authHeaders() });
+  if (!response.ok) throw new ApiError(await readError(response, "Não foi possível excluir a categoria."), response.status);
+}
+
+export async function addCategoryParticipant(id: string, categoryId: string, payload: { opponentId?: string; personId?: string; guestName?: string; includeSelf?: boolean; reshuffle?: boolean }): Promise<void> {
+  const response = await fetch(`${API_URL}/api/tournaments/${id}/categories/${categoryId}/participants`, { method: "POST", headers: authHeaders(), body: JSON.stringify(payload) });
+  if (!response.ok) throw new ApiError(await readError(response, "Não foi possível incluir o participante."), response.status);
+}
+
+export async function removeCategoryParticipant(id: string, participantId: string): Promise<void> {
+  const response = await fetch(`${API_URL}/api/tournaments/${id}/participants/${participantId}`, { method: "DELETE", headers: authHeaders() });
+  if (!response.ok) throw new ApiError(await readError(response, "Não foi possível remover o participante."), response.status);
+}
+
+export async function reorderSeeds(id: string, categoryId: string, ids: string[]): Promise<void> {
+  const response = await fetch(`${API_URL}/api/tournaments/${id}/categories/${categoryId}/seeds`, { method: "POST", headers: authHeaders(), body: JSON.stringify({ ids }) });
+  if (!response.ok) throw new ApiError(await readError(response, "Não foi possível reordenar."), response.status);
+}
+
+export async function withdrawParticipant(id: string, participantId: string, mode: "walkover" | "annul"): Promise<void> {
+  const response = await fetch(`${API_URL}/api/tournaments/${id}/participants/${participantId}/withdraw`, { method: "POST", headers: authHeaders(), body: JSON.stringify({ mode }) });
+  if (!response.ok) throw new ApiError(await readError(response, "Não foi possível registrar a desistência."), response.status);
 }
 
 export async function saveTournamentResult(id: string, matchId: string, score: string, winnerParticipantId: string): Promise<TournamentDetail> {

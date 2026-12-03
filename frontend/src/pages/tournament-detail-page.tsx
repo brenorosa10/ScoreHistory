@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { Trophy } from "lucide-react";
 import { useState } from "react";
 import { ScoreBuilder } from "@/components/score-builder";
@@ -41,7 +41,10 @@ export function TournamentDetailPage() {
       {tournament.isPending || !data || !category ? <p className="px-4 pt-4 text-sm text-muted-foreground">Carregando…</p> : null}
       {data && category ? (
         <main className="grid gap-4 px-4 pt-4">
-          <p className="text-sm text-muted-foreground">{data.status === "finished" ? "Finalizado" : "Em andamento"}</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm text-muted-foreground">{data.status === "finished" ? "Finalizado" : "Em andamento"}</p>
+            {data.isOwner ? <Button asChild size="sm" variant="outline"><Link to="/torneios/$tournamentId/editar" params={{ tournamentId: data.id }}>Editar</Link></Button> : null}
+          </div>
           {data.categories.length > 1 ? (
             <div className="flex gap-2 overflow-x-auto">
               {data.categories.map((item) => (
@@ -129,7 +132,7 @@ function Bracket({ tournamentId, category, onSaved }: { tournamentId: string; ca
             <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{category.matches.find((item) => item.round === round)?.roundLabel}</h2>
             {category.matches.filter((item) => item.round === round).map((item) => (
               <article key={item.id} className="grid gap-1 rounded-xl border bg-card p-2 text-sm">
-                <Player name={item.participantAId ? names.get(item.participantAId) ?? "A definir" : "A definir"} winner={item.winnerParticipantId === item.participantAId && !!item.winnerParticipantId} />
+                <Player name={item.participantAId ? names.get(item.participantAId) ?? "A definir" : "A definir"} winner={item.winnerParticipantId === item.participantAId && !!item.winnerParticipantId} withdrawn={category.participants.find((person) => person.id === item.participantAId)?.withdrawn} />
                 <Player name={item.bye ? "BYE" : item.participantBId ? names.get(item.participantBId) ?? "A definir" : "A definir"} winner={item.winnerParticipantId === item.participantBId && !!item.winnerParticipantId} />
                 {item.score ? <p className="text-xs text-muted-foreground">{item.score}</p> : null}
                 {item.canEdit && !item.bye && item.participantAId && item.participantBId ? (
@@ -158,8 +161,8 @@ function Bracket({ tournamentId, category, onSaved }: { tournamentId: string; ca
   );
 }
 
-function Player({ name, winner }: { name: string; winner: boolean }) {
-  return <p className={winner ? "font-semibold break-words text-success" : "break-words"}>{name}</p>;
+function Player({ name, winner, withdrawn }: { name: string; winner: boolean; withdrawn?: boolean }) {
+  return <p className={winner ? "font-semibold break-words text-success" : "break-words"}>{name}{withdrawn ? " · Desistiu" : ""}</p>;
 }
 
 function ResultSheet({
