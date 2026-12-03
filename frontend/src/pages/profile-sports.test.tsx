@@ -12,14 +12,6 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   };
 });
 
-vi.mock("@/components/equipment-section", () => ({
-  EquipmentSection: () => null,
-}));
-
-vi.mock("@/components/finance-section", () => ({
-  FinanceSection: () => null,
-}));
-
 vi.mock("@/components/page-header", () => ({
   PageHeader: () => null,
 }));

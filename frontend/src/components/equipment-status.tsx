@@ -55,7 +55,7 @@ export function EquipmentStatus() {
       <div className="flex items-center justify-between">
         <h2 className="text-base font-semibold">Equipamento</h2>
         <Button asChild variant="ghost" size="sm" className="-mr-2 text-muted-foreground">
-          <Link to="/perfil">
+          <Link to="/gestao" search={{ aba: "equipamentos" }}>
             Ver tudo
             <ChevronRight />
           </Link>
@@ -97,7 +97,8 @@ export function EquipmentStatus() {
         ) : null}
       </div>
       <Link
-        to="/financeiro"
+        to="/gestao"
+        search={{ aba: "financeiro" }}
         className="flex items-center gap-3 rounded-2xl border bg-card p-3 shadow-xs active:bg-accent"
       >
         <span className="grid size-10 place-items-center rounded-xl bg-primary/12 text-primary">

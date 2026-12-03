@@ -4,8 +4,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { ChangePasswordForm } from "@/components/change-password-form";
-import { EquipmentSection } from "@/components/equipment-section";
-import { FinanceSection } from "@/components/finance-section";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { InstallAppButton } from "@/components/install-app-button";
 import { SportMultiSelect } from "@/components/sport-multi-select";
@@ -64,7 +62,7 @@ export function ProfilePage() {
 
   return (
     <>
-      <PageHeader title="Perfil" description="Sua conta, equipamento e custos" />
+      <PageHeader title="Perfil" description="Sua conta e preferências" />
 
       <main className="grid min-w-0 gap-5 px-4 pt-4 pb-6">
         {isPending ? (
@@ -144,10 +142,6 @@ export function ProfilePage() {
         </section>
 
         <ChangePasswordForm />
-
-        <EquipmentSection />
-
-        <FinanceSection />
 
         <ThemeToggle />
 

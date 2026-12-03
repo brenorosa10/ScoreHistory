@@ -11,7 +11,7 @@ import { moneyToInput } from "@/lib/format";
 import { financeQueryKey, racketQueryOptions, racketsQueryKey } from "@/lib/queries";
 
 export function EditRacketPage() {
-  const { racketId } = useParams({ from: "/app/perfil/raquetes/$racketId/editar" });
+  const { racketId } = useParams({ from: "/app/gestao/raquetes/$racketId/editar" });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: racket, isPending, isError, error } = useQuery(racketQueryOptions(racketId));
@@ -22,7 +22,7 @@ export function EditRacketPage() {
       queryClient.setQueryData([...racketsQueryKey, racketId], updated);
       await queryClient.invalidateQueries({ queryKey: racketsQueryKey });
       await queryClient.invalidateQueries({ queryKey: financeQueryKey });
-      await navigate({ to: "/perfil", replace: true });
+      await navigate({ to: "/gestao", search: { aba: "equipamentos" }, replace: true });
     },
   });
 
@@ -48,8 +48,8 @@ export function EditRacketPage() {
           description={
             missing ? "Essa raquete não existe ou foi removida." : "Tente novamente em instantes."
           }
-          actionTo="/perfil"
-          actionLabel="Voltar ao perfil"
+          actionTo="/gestao"
+          actionLabel="Voltar à gestão"
         />
       </>
     );

@@ -66,7 +66,7 @@ function RacketsSection() {
         description="Overgrip, corda quando houver e desgaste."
         action={
           <Button asChild size="sm" className="shrink-0">
-            <Link to="/perfil/raquetes/novo">
+            <Link to="/gestao/raquetes/novo">
               <Plus />
               Raquete
             </Link>
@@ -88,7 +88,7 @@ function RacketsSection() {
             </p>
           </div>
           <Button asChild size="sm" variant="outline">
-            <Link to="/perfil/raquetes/novo">Cadastrar raquete</Link>
+            <Link to="/gestao/raquetes/novo">Cadastrar raquete</Link>
           </Button>
         </div>
       ) : (
@@ -395,7 +395,7 @@ function RacketCard({
         </div>
         <Button asChild variant="outline" size="icon-sm" className="shrink-0">
           <Link
-            to="/perfil/raquetes/$racketId/editar"
+            to="/gestao/raquetes/$racketId/editar"
             params={{ racketId: racket.id }}
             aria-label={`Editar ${racket.name}`}
           >
