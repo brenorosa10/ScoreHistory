@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ScoreBuilder } from "@/components/score-builder";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { deleteTournament, getTournament, promoteParticipant, saveTournamentResult, type TournamentCategory, type TournamentDetail } from "@/lib/api";
+import { deleteTournament, downloadStageWorkbook, getTournament, promoteParticipant, saveTournamentResult, type TournamentCategory, type TournamentDetail } from "@/lib/api";
 import { emptySet, formatScore, scoreFieldError, suggestResult, type ScoreEntry } from "@/lib/score";
 
 export function TournamentDetailPage() {
@@ -47,6 +47,8 @@ export function TournamentDetailPage() {
               {data.isOwner ? <Button asChild size="sm" variant="outline"><Link to="/torneios/$tournamentId/editar" params={{ tournamentId: data.id }}>Editar</Link></Button> : null}
               <Button asChild size="sm" variant="outline"><Link to="/torneios/$tournamentId/programacao" params={{ tournamentId: data.id }}>Programação</Link></Button>
               <Button asChild size="sm" variant="outline"><Link to="/torneios/$tournamentId/campeoes" params={{ tournamentId: data.id }}>Campeões</Link></Button>
+              {data.circuitId ? <Button asChild size="sm" variant="outline"><Link to="/circuitos/$circuitId" params={{ circuitId: data.circuitId }}>Circuito</Link></Button> : null}
+              {data.isOwner ? <Button size="sm" variant="outline" onClick={() => void downloadStageWorkbook(data.id)}>Exportar</Button> : null}
             </div>
           </div>
           {data.categories.length > 1 ? (
@@ -158,6 +160,7 @@ function Bracket({ tournamentId, category, onSaved }: { tournamentId: string; ca
           bId={match.participantBId}
           aName={names.get(match.participantAId) ?? "Jogador A"}
           bName={names.get(match.participantBId) ?? "Jogador B"}
+          superTiebreak={category.superTiebreak ?? false}
           onClose={() => setEditing(null)}
           onSaved={(next) => { onSaved(next); setEditing(null); }}
         />
@@ -177,6 +180,7 @@ function ResultSheet({
   bId,
   aName,
   bName,
+  superTiebreak,
   onClose,
   onSaved,
 }: {
@@ -186,6 +190,7 @@ function ResultSheet({
   bId: string;
   aName: string;
   bName: string;
+  superTiebreak: boolean;
   onClose: () => void;
   onSaved: (next: TournamentDetail) => void;
 }) {
@@ -193,7 +198,7 @@ function ResultSheet({
   const [winner, setWinner] = useState(aId);
   const [warning, setWarning] = useState<string | null>(null);
   const mutation = useMutation({
-    mutationFn: () => saveTournamentResult(tournamentId, matchId, formatScore(sets), winner),
+    mutationFn: (walkover: boolean) => saveTournamentResult(tournamentId, matchId, walkover ? "W.O." : formatScore(sets), winner, walkover),
     onSuccess: onSaved,
   });
   return (
@@ -210,7 +215,17 @@ function ResultSheet({
           const suggested = suggestResult(sets);
           const marked = winner === aId ? "true" : "false";
           setWarning(suggested && suggested !== "draw" && suggested !== marked ? "O placar não bate com o vencedor marcado. O resultado será salvo mesmo assim." : null);
-          mutation.mutate();
+          const third = sets[2];
+          if (superTiebreak && third?.kind === "tiebreak") {
+            const home = Number(third.home);
+            const away = Number(third.away);
+            const top = Math.max(home, away);
+            const diff = Math.abs(home - away);
+            if (top < 10 || diff < 2) {
+              setWarning("Super tie-break: o vencedor precisa de 10 pontos e 2 de diferença. O resultado será salvo mesmo assim.");
+            }
+          }
+          mutation.mutate(false);
         }}
       >
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4">
@@ -227,6 +242,8 @@ function ResultSheet({
               <option value={bId}>{bName}</option>
             </select>
           </label>
+          {superTiebreak ? <p className="mt-2 text-sm text-muted-foreground">Super tie-break no 3º set: use Tiebreak e lance, por exemplo, 10 a 8.</p> : null}
+          <Button type="button" variant="outline" className="mt-3 h-12" onClick={() => mutation.mutate(true)}>W.O. para {winner === aId ? aName : bName}</Button>
           {warning ? <p className="mt-2 text-sm text-warning">{warning}</p> : null}
           {mutation.isError ? <p className="mt-2 text-sm text-destructive">{mutation.error.message}</p> : null}
         </div>

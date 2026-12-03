@@ -68,8 +68,16 @@ public static class MatchExchange
         return builder.ToString();
     }
 
-    public static byte[] ToXlsx(IReadOnlyList<string[]> rows)
+    public static byte[] ToXlsx(IReadOnlyList<string[]> rows) =>
+        ToWorkbook([("Partidas", rows)]);
+
+    public static byte[] ToWorkbook(IReadOnlyList<(string Name, IReadOnlyList<string[]> Rows)> sheets)
     {
+        if (sheets.Count == 0)
+        {
+            sheets = [("Partidas", [])];
+        }
+
         var shared = new List<string>();
         var index = new Dictionary<string, int>();
         int Share(string value)
@@ -84,24 +92,29 @@ public static class MatchExchange
             return id;
         }
 
-        var sheet = new StringBuilder();
-        sheet.Append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""");
-        sheet.Append("""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>""");
-        for (var r = 0; r < rows.Count; r++)
+        var sheetXml = new List<string>();
+        for (var s = 0; s < sheets.Count; s++)
         {
-            sheet.Append($"""<row r="{r + 1}">""");
-            var cells = rows[r];
-            for (var c = 0; c < cells.Length; c++)
+            var rows = sheets[s].Rows;
+            var sheet = new StringBuilder();
+            sheet.Append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""");
+            sheet.Append("""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>""");
+            for (var r = 0; r < rows.Count; r++)
             {
-                var column = (char)('A' + c);
-                var id = Share(cells[c] ?? "");
-                sheet.Append($"""<c r="{column}{r + 1}" t="s"><v>{id}</v></c>""");
+                sheet.Append($"""<row r="{r + 1}">""");
+                var cells = rows[r];
+                for (var c = 0; c < cells.Length; c++)
+                {
+                    var id = Share(cells[c] ?? "");
+                    sheet.Append($"""<c r="{ColumnName(c)}{r + 1}" t="s"><v>{id}</v></c>""");
+                }
+
+                sheet.Append("</row>");
             }
 
-            sheet.Append("</row>");
+            sheet.Append("</sheetData></worksheet>");
+            sheetXml.Add(sheet.ToString());
         }
-
-        sheet.Append("</sheetData></worksheet>");
 
         var sharedXml = new StringBuilder();
         sharedXml.Append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""");
@@ -118,40 +131,68 @@ public static class MatchExchange
         using var stream = new MemoryStream();
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, true))
         {
-            Write(zip, "[Content_Types].xml", """
-                <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-                <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-                  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-                  <Default Extension="xml" ContentType="application/xml"/>
-                  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-                  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-                  <Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>
-                </Types>
-                """);
+            var types = new StringBuilder();
+            types.Append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""");
+            types.Append("""<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>""");
+            types.Append("""<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>""");
+            for (var s = 0; s < sheets.Count; s++)
+            {
+                types.Append($"""<Override PartName="/xl/worksheets/sheet{s + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>""");
+            }
+
+            types.Append("""<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>""");
+            Write(zip, "[Content_Types].xml", types.ToString());
             Write(zip, "_rels/.rels", """
                 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
                 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
                   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
                 </Relationships>
                 """);
-            Write(zip, "xl/workbook.xml", """
-                <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-                <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-                  <sheets><sheet name="Partidas" sheetId="1" r:id="rId1"/></sheets>
-                </workbook>
-                """);
-            Write(zip, "xl/_rels/workbook.xml.rels", """
-                <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-                <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-                  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
-                  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>
-                </Relationships>
-                """);
-            Write(zip, "xl/worksheets/sheet1.xml", sheet.ToString());
+            var workbook = new StringBuilder();
+            workbook.Append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""");
+            workbook.Append("""<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>""");
+            var rels = new StringBuilder();
+            rels.Append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">""");
+            for (var s = 0; s < sheets.Count; s++)
+            {
+                var safe = System.Security.SecurityElement.Escape(SafeSheetName(sheets[s].Name, s));
+                workbook.Append($"""<sheet name="{safe}" sheetId="{s + 1}" r:id="rId{s + 1}"/>""");
+                rels.Append($"""<Relationship Id="rId{s + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{s + 1}.xml"/>""");
+            }
+
+            workbook.Append("</sheets></workbook>");
+            rels.Append($"""<Relationship Id="rId{sheets.Count + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>""");
+            Write(zip, "xl/workbook.xml", workbook.ToString());
+            Write(zip, "xl/_rels/workbook.xml.rels", rels.ToString());
+            for (var s = 0; s < sheetXml.Count; s++)
+            {
+                Write(zip, $"xl/worksheets/sheet{s + 1}.xml", sheetXml[s]);
+            }
             Write(zip, "xl/sharedStrings.xml", sharedXml.ToString());
         }
 
         return stream.ToArray();
+    }
+
+    public static IReadOnlyList<(string Name, IReadOnlyList<string[]> Rows)> ReadWorkbook(byte[] bytes)
+    {
+        using var stream = new MemoryStream(bytes);
+        using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
+        var shared = ReadSharedStrings(zip.GetEntry("xl/sharedStrings.xml"));
+        var names = ReadSheetNames(zip);
+        var tables = new List<(string Name, IReadOnlyList<string[]> Rows)>();
+        for (var i = 0; i < names.Count; i++)
+        {
+            var entry = zip.GetEntry($"xl/worksheets/sheet{i + 1}.xml");
+            if (entry is null)
+            {
+                continue;
+            }
+
+            tables.Add((names[i], ReadSheet(entry, shared)));
+        }
+
+        return tables;
     }
 
     public static IReadOnlyList<string[]> ReadTable(string fileName, byte[] bytes)
@@ -465,11 +506,11 @@ public static class MatchExchange
         var shared = ReadSharedStrings(zip.GetEntry("xl/sharedStrings.xml"));
         var sheet = zip.GetEntry("xl/worksheets/sheet1.xml")
             ?? zip.Entries.FirstOrDefault(entry => entry.FullName.StartsWith("xl/worksheets/sheet", StringComparison.OrdinalIgnoreCase));
-        if (sheet is null)
-        {
-            return [];
-        }
+        return sheet is null ? [] : ReadSheet(sheet, shared);
+    }
 
+    private static List<string[]> ReadSheet(ZipArchiveEntry sheet, List<string> shared)
+    {
         using var reader = sheet.Open();
         var document = XDocument.Load(reader);
         XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -477,24 +518,83 @@ public static class MatchExchange
         foreach (var row in document.Descendants(ns + "row"))
         {
             var cells = new List<string>();
+            var cursor = 0;
             foreach (var cell in row.Elements(ns + "c"))
             {
+                var reference = cell.Attribute("r")?.Value ?? "";
+                var column = 0;
+                foreach (var character in reference)
+                {
+                    if (!char.IsLetter(character))
+                    {
+                        break;
+                    }
+
+                    column = column * 26 + char.ToUpperInvariant(character) - 'A' + 1;
+                }
+
+                column = Math.Max(0, column - 1);
+                while (cells.Count < column)
+                {
+                    cells.Add("");
+                }
+
                 var type = cell.Attribute("t")?.Value;
-                var value = cell.Element(ns + "v")?.Value ?? cell.Element(ns + "is")?.Value ?? "";
-                if (type == "s" && int.TryParse(value, out var id) && id >= 0 && id < shared.Count)
-                {
-                    cells.Add(shared[id]);
-                }
-                else
-                {
-                    cells.Add(value);
-                }
+                var value = cell.Element(ns + "v")?.Value ?? "";
+                cells.Add(type == "s" && int.TryParse(value, out var id) && id >= 0 && id < shared.Count ? shared[id] : value);
+                cursor = cells.Count;
             }
 
+            _ = cursor;
             rows.Add(cells.ToArray());
         }
 
         return rows;
+    }
+
+    private static List<string> ReadSheetNames(ZipArchive zip)
+    {
+        var names = new List<string>();
+        var entry = zip.GetEntry("xl/workbook.xml");
+        if (entry is null)
+        {
+            return names;
+        }
+
+        using var reader = entry.Open();
+        var document = XDocument.Load(reader);
+        XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        foreach (var sheet in document.Descendants(ns + "sheet"))
+        {
+            names.Add(sheet.Attribute("name")?.Value ?? $"Planilha {names.Count + 1}");
+        }
+
+        return names;
+    }
+
+    private static string ColumnName(int index)
+    {
+        var name = "";
+        var value = index + 1;
+        while (value > 0)
+        {
+            value--;
+            name = (char)('A' + value % 26) + name;
+            value /= 26;
+        }
+
+        return name;
+    }
+
+    private static string SafeSheetName(string name, int index)
+    {
+        var cleaned = new string((name ?? "").Where(character => character is not ('\\' or '/' or '*' or '?' or ':' or '[' or ']')).ToArray()).Trim();
+        if (cleaned.Length == 0)
+        {
+            cleaned = $"Planilha {index + 1}";
+        }
+
+        return cleaned.Length <= 31 ? cleaned : cleaned[..31];
     }
 
     private static List<string> ReadSharedStrings(ZipArchiveEntry? entry)

@@ -1141,6 +1141,7 @@ export type TournamentDetail = {
   bestOf?: number | null;
   status: string;
   championName?: string | null;
+  circuitId?: string | null;
   isOwner: boolean;
   categories: TournamentCategory[];
 };
@@ -1256,11 +1257,62 @@ export async function togglePublicTournament(id: string): Promise<{ token: strin
   return parseJson(response, "Não foi possível alterar o link público.");
 }
 
-export async function saveTournamentResult(id: string, matchId: string, score: string, winnerParticipantId: string): Promise<TournamentDetail> {
+export async function saveTournamentResult(id: string, matchId: string, score: string, winnerParticipantId: string, walkover = false): Promise<TournamentDetail> {
   const response = await fetch(`${API_URL}/api/tournaments/${id}/matches/${matchId}/result`, {
     method: "POST",
     headers: authHeaders(),
-    body: JSON.stringify({ score, winnerParticipantId }),
+    body: JSON.stringify({ score, winnerParticipantId, walkover }),
   });
   return parseJson(response, "Não foi possível salvar o resultado.");
+}
+
+export type StagePreview = {
+  categories: number;
+  players: number;
+  matches: number;
+  withdrawals: number;
+  warnings: string[];
+  names: string[];
+};
+
+export async function previewStageImport(name: string, fileName: string, base64: string): Promise<StagePreview> {
+  const response = await fetch(`${API_URL}/api/tournaments/import-preview`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ name, fileName, base64 }),
+  });
+  return parseJson(response, "Não foi possível ler a planilha.");
+}
+
+export async function confirmStageImport(name: string, fileName: string, base64: string): Promise<{ id: string }> {
+  const response = await fetch(`${API_URL}/api/tournaments/import`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ name, fileName, base64 }),
+  });
+  return parseJson(response, "Não foi possível importar a etapa.");
+}
+
+export async function downloadStageWorkbook(id: string): Promise<void> {
+  const response = await fetch(`${API_URL}/api/tournaments/${id}/export.xlsx`, { headers: authHeaders() });
+  if (!response.ok) throw new ApiError("Não foi possível exportar a planilha.", response.status);
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "etapa.xlsx";
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export type CircuitBoard = {
+  id: string;
+  name: string;
+  etapas: { id: string; name: string; stageOrder: number }[];
+  categories: { name: string; rows: { name: string; points: number[]; total: number; titles: number; finals: number }[] }[];
+};
+
+export async function getCircuit(id: string): Promise<CircuitBoard> {
+  const response = await fetch(`${API_URL}/api/circuits/${id}`, { headers: authHeaders() });
+  return parseJson(response, "Não foi possível carregar o circuito.");
 }

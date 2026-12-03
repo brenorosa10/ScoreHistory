@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { createTournament, listTournamentPeople, type TournamentCategoryInput } from "@/lib/api";
+import { confirmStageImport, createTournament, listTournamentPeople, previewStageImport, type StagePreview, type TournamentCategoryInput } from "@/lib/api";
 import { opponentsQueryOptions } from "@/lib/queries";
 
 type Draft = TournamentCategoryInput & { guests: string };
@@ -28,6 +28,12 @@ export function NewTournamentPage() {
   const opponents = useQuery(opponentsQueryOptions({ page: 1, pageSize: 100 }));
   const people = useQuery({ queryKey: ["tournament-people"], queryFn: listTournamentPeople });
   const [name, setName] = useState("");
+  const [preview, setPreview] = useState<StagePreview | null>(null);
+  const [file, setFile] = useState<{ name: string; base64: string } | null>(null);
+  const imported = useMutation({
+    mutationFn: () => confirmStageImport(name || "Etapa importada", file?.name ?? "etapa.xlsx", file?.base64 ?? ""),
+    onSuccess: (result) => void navigate({ to: "/torneios/$tournamentId", params: { tournamentId: result.id } }),
+  });
   const [categories, setCategories] = useState<Draft[]>([emptyCategory()]);
   const mutation = useMutation({
     mutationFn: () =>
@@ -55,6 +61,33 @@ export function NewTournamentPage() {
           mutation.mutate();
         }}
       >
+        <section className="grid gap-2 rounded-2xl border bg-card p-4">
+          <h2 className="font-semibold">Importar planilha</h2>
+          <input
+            type="file"
+            accept=".xlsx"
+            onChange={(event) => {
+              const selected = event.target.files?.[0];
+              if (!selected) return;
+              const reader = new FileReader();
+              reader.onload = () => {
+                const text = String(reader.result ?? "");
+                const base64 = text.slice(text.indexOf(",") + 1);
+                setFile({ name: selected.name, base64 });
+                void previewStageImport(name, selected.name, base64).then(setPreview);
+              };
+              reader.readAsDataURL(selected);
+            }}
+          />
+          {preview ? (
+            <div className="grid gap-1 text-sm">
+              <p>{preview.categories} categorias · {preview.players} pessoas · {preview.matches} jogos · {preview.withdrawals} W.O.</p>
+              {preview.warnings.map((warning) => <p key={warning} className="text-warning">{warning}</p>)}
+              <Button type="button" onClick={() => imported.mutate()} disabled={imported.isPending || !file}>Confirmar</Button>
+            </div>
+          ) : null}
+          {imported.isError ? <p className="text-sm text-destructive">{imported.error.message}</p> : null}
+        </section>
         <Field label="Nome" htmlFor="name">
           <Input id="name" value={name} onChange={(event) => setName(event.target.value)} required />
         </Field>
