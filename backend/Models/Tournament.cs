@@ -14,6 +14,9 @@ public sealed class Tournament
     public string Status { get; set; } = "ongoing";
     public string? ChampionName { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public string? PublicToken { get; set; }
+    public Guid? CircuitId { get; set; }
+    public int StageOrder { get; set; }
 }
 
 public sealed class TournamentCategory
@@ -26,6 +29,17 @@ public sealed class TournamentCategory
     public string Status { get; set; } = "ongoing";
     public string? ChampionName { get; set; }
     public int SortOrder { get; set; }
+    public int GroupCount { get; set; } = 1;
+    public int QualifyCount { get; set; } = 1;
+    public bool SuperTiebreak { get; set; }
+}
+
+public sealed class Circuit
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid UserId { get; set; }
+    public required string Name { get; set; }
+    public string PointsJson { get; set; } = """{"Campeão":100,"Finalista":70,"Semifinal":50,"Quartas":30,"Oitavas":15,"Grupo":10,"W.O.":0}""";
 }
 
 public sealed class TournamentPerson
@@ -48,6 +62,7 @@ public sealed class TournamentParticipant
     public int Seed { get; set; }
     public bool Withdrawn { get; set; }
     public string? WithdrawalMode { get; set; }
+    public int? GroupIndex { get; set; }
 }
 
 public sealed class TournamentMatch
@@ -65,5 +80,10 @@ public sealed class TournamentMatch
     public bool Bye { get; set; }
     public bool Walkover { get; set; }
     public bool Voided { get; set; }
+    public int? GameNumber { get; set; }
+    public DateOnly? ScheduledOn { get; set; }
+    public string? StartTime { get; set; }
+    public string? Court { get; set; }
+    public string Phase { get; set; } = "main";
     public Guid? HistoryMatchId { get; set; }
 }

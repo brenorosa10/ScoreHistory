@@ -60,7 +60,7 @@ public sealed class TournamentEditController(AppDbContext db) : ControllerBase
     public async Task<IActionResult> AddCategory(Guid id, [FromBody] CategoryRequest request, CancellationToken cancellationToken)
     {
         var tournament = await Owned(id, cancellationToken);
-        if (tournament is null || request.Format is not ("single" or "robin") || string.IsNullOrWhiteSpace(request.Name))
+        if (tournament is null || request.Format is not ("single" or "robin" or "groups") || string.IsNullOrWhiteSpace(request.Name))
         {
             return BadRequest(new { message = "Categoria inválida." });
         }
@@ -100,7 +100,7 @@ public sealed class TournamentEditController(AppDbContext db) : ControllerBase
 
         category.Name = request.Name.Trim();
         category.BestOf = request.BestOf is 1 or 3 or 5 ? request.BestOf : category.BestOf;
-        if (request.Format is "single" or "robin" && request.Format != category.Format)
+        if (request.Format is "single" or "robin" or "groups" && request.Format != category.Format)
         {
             category.Format = request.Format;
             await Regenerate(id, category, cancellationToken);

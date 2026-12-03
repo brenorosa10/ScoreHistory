@@ -43,7 +43,11 @@ export function TournamentDetailPage() {
         <main className="grid gap-4 px-4 pt-4">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">{data.status === "finished" ? "Finalizado" : "Em andamento"}</p>
-            {data.isOwner ? <Button asChild size="sm" variant="outline"><Link to="/torneios/$tournamentId/editar" params={{ tournamentId: data.id }}>Editar</Link></Button> : null}
+            <div className="flex flex-wrap gap-2">
+              {data.isOwner ? <Button asChild size="sm" variant="outline"><Link to="/torneios/$tournamentId/editar" params={{ tournamentId: data.id }}>Editar</Link></Button> : null}
+              <Button asChild size="sm" variant="outline"><Link to="/torneios/$tournamentId/programacao" params={{ tournamentId: data.id }}>Programação</Link></Button>
+              <Button asChild size="sm" variant="outline"><Link to="/torneios/$tournamentId/campeoes" params={{ tournamentId: data.id }}>Campeões</Link></Button>
+            </div>
           </div>
           {data.categories.length > 1 ? (
             <div className="flex gap-2 overflow-x-auto">
@@ -57,7 +61,7 @@ export function TournamentDetailPage() {
             <p className="text-sm font-medium">{category.name}</p>
           )}
           <p className="text-sm text-muted-foreground">
-            {category.format === "single" ? "Eliminatória simples" : "Todos contra todos"}
+            {category.format === "groups" ? `Grupos + mata-mata · ${category.groupCount ?? 2} grupos` : category.format === "single" ? "Eliminatória simples" : "Todos contra todos"}
             {category.bestOf ? ` · melhor de ${category.bestOf}` : ""}
           </p>
           {category.championName ? (
@@ -132,6 +136,7 @@ function Bracket({ tournamentId, category, onSaved }: { tournamentId: string; ca
             <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{category.matches.find((item) => item.round === round)?.roundLabel}</h2>
             {category.matches.filter((item) => item.round === round).map((item) => (
               <article key={item.id} className="grid gap-1 rounded-xl border bg-card p-2 text-sm">
+                {item.gameNumber ? <p className="text-[0.65rem] font-semibold text-primary">JG{item.gameNumber}</p> : null}
                 <Player name={item.participantAId ? names.get(item.participantAId) ?? "A definir" : "A definir"} winner={item.winnerParticipantId === item.participantAId && !!item.winnerParticipantId} withdrawn={category.participants.find((person) => person.id === item.participantAId)?.withdrawn} />
                 <Player name={item.bye ? "BYE" : item.participantBId ? names.get(item.participantBId) ?? "A definir" : "A definir"} winner={item.winnerParticipantId === item.participantBId && !!item.winnerParticipantId} />
                 {item.score ? <p className="text-xs text-muted-foreground">{item.score}</p> : null}

@@ -21,6 +21,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Tournament> Tournaments => Set<Tournament>();
     public DbSet<TournamentCategory> TournamentCategories => Set<TournamentCategory>();
     public DbSet<TournamentPerson> TournamentPeople => Set<TournamentPerson>();
+    public DbSet<Circuit> Circuits => Set<Circuit>();
     public DbSet<TournamentParticipant> TournamentParticipants => Set<TournamentParticipant>();
     public DbSet<TournamentMatch> TournamentMatches => Set<TournamentMatch>();
 

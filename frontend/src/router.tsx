@@ -32,7 +32,10 @@ import { SportsOnboardingPage } from "@/pages/sports-onboarding-page";
 import { StatsPage } from "@/pages/stats-page";
 import { InvitePage } from "@/pages/invite-page";
 import { NewTournamentPage } from "@/pages/new-tournament-page";
+import { ChampionsPage } from "@/pages/champions-page";
 import { EditTournamentPage } from "@/pages/edit-tournament-page";
+import { PublicTournamentPage } from "@/pages/public-tournament-page";
+import { SchedulePage } from "@/pages/schedule-page";
 import { TournamentDetailPage } from "@/pages/tournament-detail-page";
 import { TournamentsPage } from "@/pages/tournaments-page";
 import { NewRacketPage } from "@/pages/new-racket-page";
@@ -304,6 +307,24 @@ const newTournamentRoute = createRoute({
   component: NewTournamentPage,
 });
 
+const scheduleRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/torneios/$tournamentId/programacao",
+  component: SchedulePage,
+});
+
+const championsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/torneios/$tournamentId/campeoes",
+  component: ChampionsPage,
+});
+
+const publicTournamentRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/publico/$token",
+  component: PublicTournamentPage,
+});
+
 const editTournamentRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/torneios/$tournamentId/editar",
@@ -338,9 +359,12 @@ const routeTree = rootRoute.addChildren([
     editMatchRoute,
     tournamentsRoute,
     newTournamentRoute,
+    scheduleRoute,
+    championsRoute,
     editTournamentRoute,
     tournamentDetailRoute,
   ]),
+  publicTournamentRoute,
   inviteRoute,
   loginRoute,
   forgotRoute,
