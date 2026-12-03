@@ -13,7 +13,7 @@ export function NewRacketPage() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: racketsQueryKey });
       await queryClient.invalidateQueries({ queryKey: financeQueryKey });
-      await navigate({ to: "/perfil" });
+      await navigate({ to: "/gestao", search: { aba: "equipamentos" } });
     },
   });
 

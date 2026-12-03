@@ -22,6 +22,7 @@ import { NewOpponentPage } from "@/pages/new-opponent-page";
 import { OpponentDetailPage } from "@/pages/opponent-detail-page";
 import { OpponentsPage } from "@/pages/opponents-page";
 import { FinancePage } from "@/pages/finance-page";
+import { GestaoPage } from "@/pages/gestao-page";
 import { ForgotPasswordPage } from "@/pages/forgot-password-page";
 import { ResetPasswordPage } from "@/pages/reset-password-page";
 import { ProfilePage } from "@/pages/profile-page";
@@ -140,6 +141,15 @@ const financeRoute = createRoute({
   component: FinancePage,
 });
 
+const gestaoRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/gestao",
+  validateSearch: (search: Record<string, unknown>): { aba?: "equipamentos" | "financeiro" } => ({
+    aba: search.aba === "financeiro" ? "financeiro" : search.aba === "equipamentos" ? "equipamentos" : undefined,
+  }),
+  component: GestaoPage,
+});
+
 const profileRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/perfil",
@@ -148,13 +158,13 @@ const profileRoute = createRoute({
 
 const newRacketRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: "/perfil/raquetes/novo",
+  path: "/gestao/raquetes/novo",
   component: NewRacketPage,
 });
 
 const editRacketRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: "/perfil/raquetes/$racketId/editar",
+  path: "/gestao/raquetes/$racketId/editar",
   component: EditRacketPage,
 });
 
@@ -308,6 +318,7 @@ const routeTree = rootRoute.addChildren([
     goalsRoute,
     importMatchesRoute,
     financeRoute,
+    gestaoRoute,
     profileRoute,
     newRacketRoute,
     editRacketRoute,

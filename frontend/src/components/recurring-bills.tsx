@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { Bell, Check, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -28,10 +29,15 @@ export function RecurringReminders({ compact = false }: { compact?: boolean }) {
   return (
     <section className="grid gap-2">
       {!compact ? null : (
-        <h2 className="flex items-center gap-1.5 text-sm font-semibold">
-          <Bell className="size-4" />
-          Contas a vencer
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold">
+            <Bell className="size-4" />
+            Contas a vencer
+          </h2>
+          <Link to="/gestao" search={{ aba: "financeiro" }} className="text-xs font-medium text-primary">
+            Ver financeiro
+          </Link>
+        </div>
       )}
       <ul className="grid gap-2">
         {alerts.map((bill) => (

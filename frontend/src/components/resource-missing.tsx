@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 type ResourceMissingProps = {
   title: string;
   description: string;
-  actionTo: "/" | "/historico" | "/adversarios" | "/perfil" | "/login";
+  actionTo: "/" | "/historico" | "/adversarios" | "/perfil" | "/gestao" | "/login";
   actionLabel: string;
 };
 
