@@ -1074,6 +1074,51 @@ export type TournamentSummary = {
   role: "owner" | "participant";
 };
 
+export type TournamentParticipant = {
+  id: string;
+  name: string;
+  seed: number;
+  isOwner: boolean;
+  linked: boolean;
+  tournamentOnly: boolean;
+};
+
+export type TournamentFixture = {
+  id: string;
+  round: number;
+  slot: number;
+  roundLabel: string;
+  participantAId?: string | null;
+  participantBId?: string | null;
+  winnerParticipantId?: string | null;
+  score?: string | null;
+  bye: boolean;
+  canEdit: boolean;
+};
+
+export type TournamentStanding = {
+  id: string;
+  name: string;
+  played: number;
+  wins: number;
+  losses: number;
+  sets: string;
+  games: string;
+  points: number;
+};
+
+export type TournamentCategory = {
+  id: string;
+  name: string;
+  format: string;
+  bestOf?: number | null;
+  status: string;
+  championName?: string | null;
+  participants: TournamentParticipant[];
+  matches: TournamentFixture[];
+  standings?: TournamentStanding[] | null;
+};
+
 export type TournamentDetail = {
   id: string;
   name: string;
@@ -1086,20 +1131,18 @@ export type TournamentDetail = {
   status: string;
   championName?: string | null;
   isOwner: boolean;
-  participants: { id: string; name: string; seed: number; isOwner: boolean; linked: boolean }[];
-  matches: {
-    id: string;
-    round: number;
-    slot: number;
-    roundLabel: string;
-    participantAId?: string | null;
-    participantBId?: string | null;
-    winnerParticipantId?: string | null;
-    score?: string | null;
-    bye: boolean;
-    canEdit: boolean;
-  }[];
-  standings?: { id: string; name: string; played: number; wins: number; losses: number; sets: string; games: string; points: number }[] | null;
+  categories: TournamentCategory[];
+};
+
+export type TournamentCategoryInput = {
+  name: string;
+  format: "single" | "robin";
+  bestOf?: number | null;
+  opponentIds: string[];
+  personIds: string[];
+  guestNames: string[];
+  includeSelf: boolean;
+  shuffle: boolean;
 };
 
 export async function listTournaments(): Promise<TournamentSummary[]> {
@@ -1112,17 +1155,26 @@ export async function getTournament(id: string): Promise<TournamentDetail> {
   return parseJson(response, "Não foi possível carregar o torneio.");
 }
 
+export async function listTournamentPeople(): Promise<{ id: string; name: string }[]> {
+  const response = await fetch(`${API_URL}/api/tournaments/people`, { headers: authHeaders() });
+  return parseJson(response, "Não foi possível carregar as pessoas.");
+}
+
+export async function promoteParticipant(tournamentId: string, participantId: string): Promise<TournamentDetail> {
+  const response = await fetch(`${API_URL}/api/tournaments/${tournamentId}/participants/${participantId}/opponent`, {
+    method: "POST",
+    headers: authHeaders(),
+  });
+  return parseJson(response, "Não foi possível adicionar aos adversários.");
+}
+
 export async function createTournament(payload: {
   name: string;
   sport?: string;
   surface?: string;
   startsOn?: string | null;
   endsOn?: string | null;
-  format: "single" | "robin";
-  bestOf?: number | null;
-  opponentIds: string[];
-  includeSelf: boolean;
-  shuffle: boolean;
+  categories: TournamentCategoryInput[];
 }): Promise<TournamentDetail> {
   const response = await fetch(`${API_URL}/api/tournaments`, {
     method: "POST",

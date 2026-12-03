@@ -13,17 +13,28 @@ namespace ScoreHistory.Api.Controllers;
 [Route("api/tournaments")]
 public sealed class TournamentsController(AppDbContext db) : ControllerBase
 {
+    public sealed record CategoryInput(
+        string Name,
+        string Format,
+        int? BestOf,
+        IReadOnlyList<Guid>? OpponentIds,
+        IReadOnlyList<Guid>? PersonIds,
+        IReadOnlyList<string>? GuestNames,
+        bool IncludeSelf,
+        bool Shuffle);
+
     public sealed record CreateRequest(
         string Name,
         string? Sport,
         string? Surface,
         DateOnly? StartsOn,
         DateOnly? EndsOn,
-        string Format,
+        string? Format,
         int? BestOf,
         IReadOnlyList<Guid>? OpponentIds,
         bool IncludeSelf,
-        bool Shuffle);
+        bool Shuffle,
+        IReadOnlyList<CategoryInput>? Categories);
 
     public sealed record ResultRequest(string Score, Guid WinnerParticipantId);
 
@@ -86,52 +97,20 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
             return BadRequest(new { message = "Informe o nome do torneio." });
         }
 
-        var format = request.Format is "robin" or "single" ? request.Format : null;
-        if (format is null)
+        var inputs = request.Categories is { Count: > 0 }
+            ? request.Categories
+            : [new CategoryInput("Geral", request.Format ?? "", request.BestOf, request.OpponentIds, [], [], request.IncludeSelf, request.Shuffle)];
+        if (inputs.Any(item => item.Format is not ("single" or "robin")))
         {
             return BadRequest(new { message = "Formato inválido." });
         }
 
+        if (inputs.Any(item => string.IsNullOrWhiteSpace(item.Name)))
+        {
+            return BadRequest(new { message = "Informe o nome de cada categoria." });
+        }
+
         var me = await db.Users.FirstAsync(item => item.Id == userId, cancellationToken);
-        var opponents = await db.Opponents
-            .Where(item => item.UserId == userId && request.OpponentIds != null && request.OpponentIds.Contains(item.Id))
-            .ToListAsync(cancellationToken);
-        var participants = new List<TournamentParticipant>();
-        if (request.IncludeSelf)
-        {
-            participants.Add(new TournamentParticipant
-            {
-                Name = string.IsNullOrWhiteSpace(me.Name) ? "Eu" : me.Name,
-                IsOwner = true,
-                LinkedUserId = userId
-            });
-        }
-
-        foreach (var opponent in opponents)
-        {
-            participants.Add(new TournamentParticipant
-            {
-                Name = opponent.Name,
-                OpponentId = opponent.Id,
-                LinkedUserId = opponent.LinkedUserId
-            });
-        }
-
-        if (participants.Count < 2)
-        {
-            return BadRequest(new { message = "O torneio precisa de pelo menos 2 participantes." });
-        }
-
-        if (request.Shuffle)
-        {
-            participants = participants.OrderBy(_ => Random.Shared.Next()).ToList();
-        }
-
-        for (var i = 0; i < participants.Count; i++)
-        {
-            participants[i].Seed = i;
-        }
-
         var tournament = new Tournament
         {
             OwnerUserId = userId.Value,
@@ -140,43 +119,38 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
             Surface = string.IsNullOrWhiteSpace(request.Surface) ? null : request.Surface,
             StartsOn = request.StartsOn,
             EndsOn = request.EndsOn,
-            Format = format,
-            BestOf = request.BestOf is 1 or 3 or 5 ? request.BestOf : null
+            Format = inputs[0].Format,
+            BestOf = inputs[0].BestOf is 1 or 3 or 5 ? inputs[0].BestOf : null
         };
         db.Tournaments.Add(tournament);
-        foreach (var participant in participants)
+        var order = 0;
+        foreach (var input in inputs)
         {
-            participant.TournamentId = tournament.Id;
-            db.TournamentParticipants.Add(participant);
-        }
-
-        var generated = format == "single"
-            ? TournamentLogic.SingleElimination(participants.Count)
-            : TournamentLogic.RoundRobin(participants.Count);
-        foreach (var item in generated)
-        {
-            var a = item.SeedA is int seedA ? participants[seedA].Id : (Guid?)null;
-            var b = item.SeedB is int seedB ? participants[seedB].Id : (Guid?)null;
-            var winner = item.Bye ? a : null;
-            db.TournamentMatches.Add(new TournamentMatch
+            var category = new TournamentCategory
             {
                 TournamentId = tournament.Id,
-                Round = item.Round,
-                Slot = item.Slot,
-                RoundLabel = item.Label,
-                ParticipantAId = a,
-                ParticipantBId = b,
-                WinnerParticipantId = winner,
-                Bye = item.Bye
-            });
+                Name = input.Name.Trim(),
+                Format = input.Format,
+                BestOf = input.BestOf is 1 or 3 or 5 ? input.BestOf : null,
+                SortOrder = order++
+            };
+            db.TournamentCategories.Add(category);
+            var built = await BuildParticipants(userId.Value, me, tournament.Id, category.Id, input, cancellationToken);
+            if (built is null)
+            {
+                return BadRequest(new { message = $"A categoria {category.Name} precisa de pelo menos 2 participantes." });
+            }
+
+            foreach (var participant in built)
+            {
+                db.TournamentParticipants.Add(participant);
+            }
+
+            AddFixtures(tournament.Id, category, built);
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        if (format == "single")
-        {
-            await AdvanceByes(tournament.Id, cancellationToken);
-        }
-
+        await AdvanceByes(tournament.Id, cancellationToken);
         return Created($"/api/tournaments/{tournament.Id}", await View(tournament, userId.Value, cancellationToken));
     }
 
@@ -249,14 +223,16 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
             return BadRequest(new { message = "Não dá para corrigir: um jogo seguinte já tem resultado." });
         }
 
-        if (tournament.Format == "single")
+        var category = await db.TournamentCategories.FirstOrDefaultAsync(item => item.Id == match.CategoryId, cancellationToken);
+        var single = category?.Format == "single" || (category is null && tournament.Format == "single");
+        if (single)
         {
             ClearDownstream(matches, match);
         }
 
         match.Score = request.Score.Trim();
         match.WinnerParticipantId = request.WinnerParticipantId;
-        if (tournament.Format == "single")
+        if (single)
         {
             PlaceWinner(matches, match, request.WinnerParticipantId);
         }
@@ -264,6 +240,185 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
         await WriteHistory(tournament, match, a, b, request.Score.Trim(), wonForA, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await FinishIfDone(tournament, matches, participants, cancellationToken);
+        return Ok(await View(tournament, userId.Value, cancellationToken));
+    }
+
+    private async Task<List<TournamentParticipant>?> BuildParticipants(
+        Guid userId,
+        User me,
+        Guid tournamentId,
+        Guid categoryId,
+        CategoryInput input,
+        CancellationToken cancellationToken)
+    {
+        var participants = new List<TournamentParticipant>();
+        if (input.IncludeSelf)
+        {
+            participants.Add(new TournamentParticipant
+            {
+                TournamentId = tournamentId,
+                CategoryId = categoryId,
+                Name = string.IsNullOrWhiteSpace(me.Name) ? "Eu" : me.Name,
+                IsOwner = true,
+                LinkedUserId = userId
+            });
+        }
+
+        var opponents = await db.Opponents
+            .Where(item => item.UserId == userId && input.OpponentIds != null && input.OpponentIds.Contains(item.Id))
+            .ToListAsync(cancellationToken);
+        foreach (var opponent in opponents)
+        {
+            participants.Add(new TournamentParticipant
+            {
+                TournamentId = tournamentId,
+                CategoryId = categoryId,
+                Name = opponent.Name,
+                OpponentId = opponent.Id,
+                LinkedUserId = opponent.LinkedUserId
+            });
+        }
+
+        var people = await db.TournamentPeople
+            .Where(item => item.UserId == userId && input.PersonIds != null && input.PersonIds.Contains(item.Id))
+            .ToListAsync(cancellationToken);
+        foreach (var person in people)
+        {
+            participants.Add(new TournamentParticipant
+            {
+                TournamentId = tournamentId,
+                CategoryId = categoryId,
+                Name = person.Name,
+                PersonId = person.Id
+            });
+        }
+
+        foreach (var raw in input.GuestNames ?? [])
+        {
+            var name = raw.Trim();
+            if (name.Length == 0)
+            {
+                continue;
+            }
+
+            var person = await db.TournamentPeople.FirstOrDefaultAsync(
+                item => item.UserId == userId && item.Name.ToLower() == name.ToLower(),
+                cancellationToken);
+            if (person is null)
+            {
+                person = new TournamentPerson { UserId = userId, Name = name };
+                db.TournamentPeople.Add(person);
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            if (participants.Any(item => item.PersonId == person.Id || string.Equals(item.Name, person.Name, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
+            participants.Add(new TournamentParticipant
+            {
+                TournamentId = tournamentId,
+                CategoryId = categoryId,
+                Name = person.Name,
+                PersonId = person.Id
+            });
+        }
+
+        if (participants.Count < 2)
+        {
+            return null;
+        }
+
+        if (input.Shuffle)
+        {
+            participants = participants.OrderBy(_ => Random.Shared.Next()).ToList();
+        }
+
+        for (var i = 0; i < participants.Count; i++)
+        {
+            participants[i].Seed = i;
+        }
+
+        return participants;
+    }
+
+    private void AddFixtures(Guid tournamentId, TournamentCategory category, List<TournamentParticipant> participants)
+    {
+        var generated = category.Format == "single"
+            ? TournamentLogic.SingleElimination(participants.Count)
+            : TournamentLogic.RoundRobin(participants.Count);
+        foreach (var item in generated)
+        {
+            var a = item.SeedA is int seedA ? participants[seedA].Id : (Guid?)null;
+            var b = item.SeedB is int seedB ? participants[seedB].Id : (Guid?)null;
+            db.TournamentMatches.Add(new TournamentMatch
+            {
+                TournamentId = tournamentId,
+                CategoryId = category.Id,
+                Round = item.Round,
+                Slot = item.Slot,
+                RoundLabel = item.Label,
+                ParticipantAId = a,
+                ParticipantBId = b,
+                WinnerParticipantId = item.Bye ? a : null,
+                Bye = item.Bye
+            });
+        }
+    }
+
+    [HttpGet("people")]
+    public async Task<IActionResult> People(CancellationToken cancellationToken)
+    {
+        var userId = CurrentUser.GetId(User);
+        if (userId is null)
+        {
+            return Unauthorized();
+        }
+
+        var rows = await db.TournamentPeople.Where(item => item.UserId == userId).OrderBy(item => item.Name).ToListAsync(cancellationToken);
+        return Ok(rows.Select(item => new { item.Id, item.Name }));
+    }
+
+    [HttpPost("{id:guid}/participants/{participantId:guid}/opponent")]
+    public async Task<IActionResult> AddOpponent(Guid id, Guid participantId, CancellationToken cancellationToken)
+    {
+        var userId = CurrentUser.GetId(User);
+        if (userId is null)
+        {
+            return Unauthorized();
+        }
+
+        var participant = await db.TournamentParticipants.FirstOrDefaultAsync(
+            item => item.Id == participantId && item.TournamentId == id,
+            cancellationToken);
+        var tournament = await db.Tournaments.FirstOrDefaultAsync(item => item.Id == id && item.OwnerUserId == userId, cancellationToken);
+        if (participant is null || tournament is null)
+        {
+            return NotFound(new { message = "Participante não encontrado." });
+        }
+
+        if (participant.OpponentId is null && !participant.IsOwner)
+        {
+            var opponent = new Opponent
+            {
+                UserId = userId.Value,
+                Name = participant.Name,
+                Handedness = "Destro",
+                Sports = Sports.Add("", tournament.Sport ?? Sports.Tennis)
+            };
+            db.Opponents.Add(opponent);
+            await db.SaveChangesAsync(cancellationToken);
+            var siblings = await db.TournamentParticipants
+                .Where(item => item.TournamentId == id && item.Name == participant.Name && item.OpponentId == null && !item.IsOwner)
+                .ToListAsync(cancellationToken);
+            foreach (var sibling in siblings)
+            {
+                sibling.OpponentId = opponent.Id;
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
         return Ok(await View(tournament, userId.Value, cancellationToken));
     }
 
@@ -304,7 +459,7 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
 
     private static void PlaceWinner(List<TournamentMatch> matches, TournamentMatch match, Guid winnerId)
     {
-        var next = matches.FirstOrDefault(item => item.Round == match.Round + 1 && item.Slot == match.Slot / 2);
+        var next = matches.FirstOrDefault(item => item.CategoryId == match.CategoryId && item.Round == match.Round + 1 && item.Slot == match.Slot / 2);
         if (next is null)
         {
             return;
@@ -322,13 +477,13 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
 
     private static bool DownstreamPlayed(List<TournamentMatch> matches, TournamentMatch match)
     {
-        var next = matches.FirstOrDefault(item => item.Round == match.Round + 1 && item.Slot == match.Slot / 2);
+        var next = matches.FirstOrDefault(item => item.CategoryId == match.CategoryId && item.Round == match.Round + 1 && item.Slot == match.Slot / 2);
         return next?.Score is not null;
     }
 
     private static void ClearDownstream(List<TournamentMatch> matches, TournamentMatch match)
     {
-        var next = matches.FirstOrDefault(item => item.Round == match.Round + 1 && item.Slot == match.Slot / 2);
+        var next = matches.FirstOrDefault(item => item.CategoryId == match.CategoryId && item.Round == match.Round + 1 && item.Slot == match.Slot / 2);
         if (next is null || next.Score is not null)
         {
             return;
@@ -367,18 +522,17 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
             }
         }
 
-        if (!a.IsOwner && a.LinkedUserId != tournament.OwnerUserId)
+        var ownerSide = a.IsOwner ? a : b.IsOwner ? b : null;
+        if (ownerSide is null)
         {
-            if (a.LinkedUserId is Guid linkedA && b.LinkedUserId is Guid linkedB)
-            {
-                await CreateForUser(tournament, linkedA, linkedB, b.Name, score, wonForA, fixture, cancellationToken);
-            }
-
             return;
         }
 
-        var opponentId = b.OpponentId;
-        if (opponentId is null && b.LinkedUserId is Guid linked)
+        var other = ownerSide.Id == a.Id ? b : a;
+        var ownerWon = ownerSide.Id == a.Id ? wonForA : !wonForA;
+        var ownerScore = ownerSide.Id == a.Id ? score : ScoreMirror.Invert(score);
+        var opponentId = other.OpponentId;
+        if (opponentId is null && other.LinkedUserId is Guid linked)
         {
             var counterpart = await MatchLinks.EnsureCounterpartAsync(db, tournament.OwnerUserId, linked, b.Name, tournament.Sport ?? Sports.Tennis, cancellationToken);
             opponentId = counterpart.Id;
@@ -389,22 +543,22 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
             var createdOpponent = new Opponent
             {
                 UserId = tournament.OwnerUserId,
-                Name = b.Name,
+                Name = other.Name,
                 Handedness = "Destro",
                 Sports = Sports.Add("", tournament.Sport ?? Sports.Tennis)
             };
             db.Opponents.Add(createdOpponent);
             await db.SaveChangesAsync(cancellationToken);
             opponentId = createdOpponent.Id;
-            b.OpponentId = createdOpponent.Id;
+            other.OpponentId = createdOpponent.Id;
         }
 
         var history = new Match
         {
             UserId = tournament.OwnerUserId,
             OpponentId = opponentId.Value,
-            Score = score,
-            Won = wonForA,
+            Score = ownerScore,
+            Won = ownerWon,
             CourtType = tournament.Surface ?? "",
             Surface = tournament.Surface,
             Sport = tournament.Sport ?? Sports.Tennis,
@@ -454,20 +608,32 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
         List<TournamentParticipant> participants,
         CancellationToken cancellationToken)
     {
-        if (tournament.Format == "single")
+        var categories = await db.TournamentCategories.Where(item => item.TournamentId == tournament.Id).ToListAsync(cancellationToken);
+        foreach (var category in categories)
         {
-            var final = matches.OrderByDescending(item => item.Round).FirstOrDefault();
-            if (final?.WinnerParticipantId is Guid winnerId)
+            var categoryMatches = matches.Where(item => item.CategoryId == category.Id).ToList();
+            var categoryPlayers = participants.Where(item => item.CategoryId == category.Id).ToList();
+            if (category.Format == "single")
             {
-                tournament.Status = "finished";
-                tournament.ChampionName = participants.First(item => item.Id == winnerId).Name;
+                var final = categoryMatches.OrderByDescending(item => item.Round).FirstOrDefault();
+                if (final?.WinnerParticipantId is Guid winnerId)
+                {
+                    category.Status = "finished";
+                    category.ChampionName = categoryPlayers.First(item => item.Id == winnerId).Name;
+                }
+            }
+            else if (categoryMatches.Count > 0 && categoryMatches.All(item => item.Bye || item.WinnerParticipantId is not null))
+            {
+                var table = TournamentLogic.Standings(categoryPlayers.Count, Played(categoryMatches, categoryPlayers));
+                category.Status = "finished";
+                category.ChampionName = categoryPlayers.First(item => item.Seed == table[0].Seed).Name;
             }
         }
-        else if (matches.All(item => item.Bye || item.WinnerParticipantId is not null))
+
+        if (categories.Count > 0 && categories.All(item => item.Status == "finished"))
         {
-            var table = TournamentLogic.Standings(participants.Count, Played(matches, participants));
             tournament.Status = "finished";
-            tournament.ChampionName = participants.First(item => item.Seed == table[0].Seed).Name;
+            tournament.ChampionName = string.Join(", ", categories.Select(item => $"{item.Name}: {item.ChampionName}"));
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -496,24 +662,7 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
     {
         var participants = await db.TournamentParticipants.Where(item => item.TournamentId == tournament.Id).OrderBy(item => item.Seed).ToListAsync(cancellationToken);
         var matches = await db.TournamentMatches.Where(item => item.TournamentId == tournament.Id).OrderBy(item => item.Round).ThenBy(item => item.Slot).ToListAsync(cancellationToken);
-        var standings = tournament.Format == "robin"
-            ? TournamentLogic.Standings(participants.Count, Played(matches, participants))
-                .Select(row =>
-                {
-                    var person = participants.First(item => item.Seed == row.Seed);
-                    return new
-                    {
-                        person.Id,
-                        person.Name,
-                        row.Played,
-                        row.Wins,
-                        row.Losses,
-                        sets = $"{row.SetsFor}-{row.SetsAgainst}",
-                        games = $"{row.GamesFor}-{row.GamesAgainst}",
-                        row.Points
-                    };
-                })
-            : null;
+        var categories = await db.TournamentCategories.Where(item => item.TournamentId == tournament.Id).OrderBy(item => item.SortOrder).ToListAsync(cancellationToken);
         return new
         {
             tournament.Id,
@@ -527,29 +676,61 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
             tournament.Status,
             tournament.ChampionName,
             isOwner = tournament.OwnerUserId == userId,
-            participants = participants.Select(item => new
+            categories = categories.Select(category =>
             {
-                item.Id,
-                item.Name,
-                item.Seed,
-                item.IsOwner,
-                linked = item.LinkedUserId is not null
-            }),
-            matches = matches.Select(item => new
-            {
-                item.Id,
-                item.Round,
-                item.Slot,
-                item.RoundLabel,
-                item.ParticipantAId,
-                item.ParticipantBId,
-                item.WinnerParticipantId,
-                item.Score,
-                item.Bye,
-                canEdit = tournament.OwnerUserId == userId || participants.Any(person =>
-                    (person.Id == item.ParticipantAId || person.Id == item.ParticipantBId) && person.LinkedUserId == userId)
-            }),
-            standings
+                var people = participants.Where(item => item.CategoryId == category.Id).ToList();
+                var fixtures = matches.Where(item => item.CategoryId == category.Id).ToList();
+                var standings = category.Format == "robin"
+                    ? TournamentLogic.Standings(people.Count, Played(fixtures, people)).Select(row =>
+                    {
+                        var person = people.First(item => item.Seed == row.Seed);
+                        return new
+                        {
+                            person.Id,
+                            person.Name,
+                            row.Played,
+                            row.Wins,
+                            row.Losses,
+                            sets = $"{row.SetsFor}-{row.SetsAgainst}",
+                            games = $"{row.GamesFor}-{row.GamesAgainst}",
+                            row.Points
+                        };
+                    })
+                    : null;
+                return new
+                {
+                    category.Id,
+                    category.Name,
+                    category.Format,
+                    category.BestOf,
+                    category.Status,
+                    category.ChampionName,
+                    participants = people.Select(item => new
+                    {
+                        item.Id,
+                        item.Name,
+                        item.Seed,
+                        item.IsOwner,
+                        linked = item.LinkedUserId is not null,
+                        tournamentOnly = item.OpponentId is null && !item.IsOwner
+                    }),
+                    matches = fixtures.Select(item => new
+                    {
+                        item.Id,
+                        item.Round,
+                        item.Slot,
+                        item.RoundLabel,
+                        item.ParticipantAId,
+                        item.ParticipantBId,
+                        item.WinnerParticipantId,
+                        item.Score,
+                        item.Bye,
+                        canEdit = tournament.OwnerUserId == userId || people.Any(person =>
+                            (person.Id == item.ParticipantAId || person.Id == item.ParticipantBId) && person.LinkedUserId == userId)
+                    }),
+                    standings
+                };
+            })
         };
     }
 }

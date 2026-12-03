@@ -16,10 +16,31 @@ public sealed class Tournament
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
+public sealed class TournamentCategory
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TournamentId { get; set; }
+    public required string Name { get; set; }
+    public required string Format { get; set; }
+    public int? BestOf { get; set; }
+    public string Status { get; set; } = "ongoing";
+    public string? ChampionName { get; set; }
+    public int SortOrder { get; set; }
+}
+
+public sealed class TournamentPerson
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid UserId { get; set; }
+    public required string Name { get; set; }
+}
+
 public sealed class TournamentParticipant
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TournamentId { get; set; }
+    public Guid? CategoryId { get; set; }
+    public Guid? PersonId { get; set; }
     public required string Name { get; set; }
     public Guid? OpponentId { get; set; }
     public Guid? LinkedUserId { get; set; }
@@ -31,6 +52,7 @@ public sealed class TournamentMatch
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TournamentId { get; set; }
+    public Guid? CategoryId { get; set; }
     public int Round { get; set; }
     public int Slot { get; set; }
     public string RoundLabel { get; set; } = "";

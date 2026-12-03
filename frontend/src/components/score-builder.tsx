@@ -13,9 +13,12 @@ type ScoreBuilderProps = {
   value: ScoreEntry[];
   onChange: (entries: ScoreEntry[]) => void;
   invalid?: boolean;
+  large?: boolean;
+  homeName?: string;
+  awayName?: string;
 };
 
-export function ScoreBuilder({ value, onChange, invalid }: ScoreBuilderProps) {
+export function ScoreBuilder({ value, onChange, invalid, large, homeName, awayName }: ScoreBuilderProps) {
   function update(index: number, patch: Partial<ScoreEntry>) {
     onChange(
       value.map((entry, position) => {
@@ -72,16 +75,20 @@ export function ScoreBuilder({ value, onChange, invalid }: ScoreBuilderProps) {
               </div>
 
               <div className="grid grid-cols-2 gap-2">
-                <ScoreSide
-                  label={`${label} — seus ${unit}`}
-                  value={entry.home}
-                  onChange={(home) => update(index, { home })}
-                />
-                <ScoreSide
-                  label={`${label} — ${unit} do adversário`}
-                  value={entry.away}
-                  onChange={(away) => update(index, { away })}
-                />
+                    <ScoreSide
+                      label={`${label} — seus ${unit}`}
+                      caption={homeName ?? "Você"}
+                      value={entry.home}
+                      large={large}
+                      onChange={(home) => update(index, { home })}
+                    />
+                    <ScoreSide
+                      label={`${label} — ${unit} do adversário`}
+                      caption={awayName ?? "Adversário"}
+                      value={entry.away}
+                      large={large}
+                      onChange={(away) => update(index, { away })}
+                    />
               </div>
 
               {showSetTiebreak ? (
@@ -90,12 +97,16 @@ export function ScoreBuilder({ value, onChange, invalid }: ScoreBuilderProps) {
                   <div className="grid grid-cols-2 gap-2">
                     <ScoreSide
                       label={`${label} — seus pontos no tie-break`}
+                      caption={homeName ?? "Você"}
                       value={entry.tbHome ?? ""}
+                      large={large}
                       onChange={(tbHome) => update(index, { tbHome: tbHome || undefined })}
                     />
                     <ScoreSide
                       label={`${label} — pontos do adversário no tie-break`}
+                      caption={awayName ?? "Adversário"}
                       value={entry.tbAway ?? ""}
+                      large={large}
                       onChange={(tbAway) => update(index, { tbAway: tbAway || undefined })}
                     />
                   </div>
@@ -131,25 +142,30 @@ export function ScoreBuilder({ value, onChange, invalid }: ScoreBuilderProps) {
 
 function ScoreSide({
   label,
+  caption,
   value,
   onChange,
+  large,
 }: {
   label: string;
+  caption: string;
   value: string;
   onChange: (value: string) => void;
+  large?: boolean;
 }) {
   const current = /^\d+$/.test(value) ? Number(value) : 0;
 
   return (
     <div className="grid gap-1">
-      <span className="truncate text-center text-xs text-muted-foreground">
-        {label.includes("seus") ? "Você" : "Adversário"}
+      <span className={cn("text-center text-xs font-medium break-words", large ? "text-sm" : "text-muted-foreground")}>
+        {caption}
       </span>
       <div className="flex items-center justify-center gap-1">
         <Button
           type="button"
           variant="outline"
           size="icon-lg"
+          className={large ? "size-14" : undefined}
           aria-label={`Diminuir ${label}`}
           disabled={current <= 0}
           onClick={() => onChange(String(Math.max(0, current - 1)))}
@@ -167,12 +183,16 @@ function ScoreSide({
               onChange("0");
             }
           }}
-          className="h-11 w-14 rounded-xl border border-input bg-background text-center text-base font-semibold tabular-nums outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className={cn(
+            "rounded-xl border border-input bg-background text-center font-semibold tabular-nums outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            large ? "h-14 w-16 text-2xl" : "h-11 w-14 text-base",
+          )}
         />
         <Button
           type="button"
           variant="outline"
           size="icon-lg"
+          className={large ? "size-14" : undefined}
           aria-label={`Aumentar ${label}`}
           onClick={() => onChange(String(current + 1))}
         >
