@@ -29,6 +29,10 @@ import { NotFoundPage } from "@/pages/not-found-page";
 import { RegisterPage } from "@/pages/register-page";
 import { SportsOnboardingPage } from "@/pages/sports-onboarding-page";
 import { StatsPage } from "@/pages/stats-page";
+import { InvitePage } from "@/pages/invite-page";
+import { NewTournamentPage } from "@/pages/new-tournament-page";
+import { TournamentDetailPage } from "@/pages/tournament-detail-page";
+import { TournamentsPage } from "@/pages/tournaments-page";
 import { NewRacketPage } from "@/pages/new-racket-page";
 import { EditRacketPage } from "@/pages/edit-racket-page";
 
@@ -223,10 +227,13 @@ const editMatchRoute = createRoute({
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
-  beforeLoad: async ({ context }) => {
+  validateSearch: (search: Record<string, unknown>): { voltar?: string } => ({
+    voltar: typeof search.voltar === "string" && search.voltar.startsWith("/convite/") ? search.voltar : undefined,
+  }),
+  beforeLoad: async ({ context, search }) => {
     const user = await ensureSession(context.queryClient);
     if (user) {
-      throw redirect({ to: "/" });
+      throw redirect({ to: search.voltar ?? "/" });
     }
   },
   component: LoginPage,
@@ -250,13 +257,46 @@ const resetRoute = createRoute({
 const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/cadastro",
-  beforeLoad: async ({ context }) => {
+  validateSearch: (search: Record<string, unknown>): { voltar?: string } => ({
+    voltar: typeof search.voltar === "string" && search.voltar.startsWith("/convite/") ? search.voltar : undefined,
+  }),
+  beforeLoad: async ({ context, search }) => {
     const user = await ensureSession(context.queryClient);
     if (user) {
-      throw redirect({ to: "/" });
+      throw redirect({ to: search.voltar ?? "/" });
     }
   },
   component: RegisterPage,
+});
+
+const inviteRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/convite/$token",
+  beforeLoad: async ({ context, params }) => {
+    const user = await ensureSession(context.queryClient);
+    if (!user) {
+      throw redirect({ to: "/login", search: { voltar: `/convite/${params.token}` } });
+    }
+  },
+  component: InvitePage,
+});
+
+const tournamentsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/torneios",
+  component: TournamentsPage,
+});
+
+const newTournamentRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/torneios/novo",
+  component: NewTournamentPage,
+});
+
+const tournamentDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/torneios/$tournamentId",
+  component: TournamentDetailPage,
 });
 
 const routeTree = rootRoute.addChildren([
@@ -278,7 +318,11 @@ const routeTree = rootRoute.addChildren([
     newMatchRoute,
     matchDetailRoute,
     editMatchRoute,
+    tournamentsRoute,
+    newTournamentRoute,
+    tournamentDetailRoute,
   ]),
+  inviteRoute,
   loginRoute,
   forgotRoute,
   resetRoute,

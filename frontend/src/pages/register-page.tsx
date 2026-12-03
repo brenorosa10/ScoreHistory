@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useRef } from "react";
 import { useForm } from "react-hook-form";
 import { AuthShell } from "@/components/auth-shell";
@@ -18,6 +18,7 @@ type RegisterFormValues = {
 
 export function RegisterPage() {
   const navigate = useNavigate();
+  const { voltar } = useSearch({ from: "/cadastro" });
   const queryClient = useQueryClient();
   const formRef = useRef<HTMLFormElement>(null);
   const {
@@ -37,6 +38,10 @@ export function RegisterPage() {
       registerAndLoadUser(email, password, name),
     onSuccess: async (user) => {
       queryClient.setQueryData(meQueryKey, user);
+      if (voltar) {
+        window.location.assign(voltar);
+        return;
+      }
       await navigate({ to: "/", replace: true });
     },
   });
@@ -49,7 +54,7 @@ export function RegisterPage() {
       footer={
         <>
           Já tem conta?{" "}
-          <Link to="/login" className="font-medium text-foreground underline-offset-4 hover:underline">
+          <Link to="/login" search={{ voltar }} className="font-medium text-foreground underline-offset-4 hover:underline">
             Entrar
           </Link>
         </>

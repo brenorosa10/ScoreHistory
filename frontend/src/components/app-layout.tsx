@@ -1,13 +1,17 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { History, Home, Plus, Swords, UserRound } from "lucide-react";
+import { History, Home, Plus, Swords, Trophy, UserRound } from "lucide-react";
+import { pendingMatches } from "@/lib/api";
 import { ExpenseSheetProvider } from "@/components/expense-sheet";
 import { SyncStatus } from "@/components/sync-status";
 import { cn } from "@/lib/utils";
 
 export function AppLayout() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const onNewMatch = pathname.startsWith("/partidas/nova");
   const onboarding = pathname === "/esportes";
+  const onNewMatch = pathname.startsWith("/partidas/nova");
+  const pending = useQuery({ queryKey: ["pending-matches"], queryFn: pendingMatches, enabled: !onboarding });
+  const pendingCount = pending.data?.length ?? 0;
 
   return (
     <ExpenseSheetProvider>
@@ -21,8 +25,8 @@ export function AppLayout() {
         aria-label="Navegação principal"
         className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t bg-background/90 backdrop-blur-md sm:rounded-b-3xl sm:border-x"
       >
-        <div className="relative grid h-16 grid-cols-5 items-center px-1 pb-[env(safe-area-inset-bottom)]">
-          <NavTab to="/" label="Início" icon={Home} active={pathname === "/"} />
+        <div className="relative grid h-16 grid-cols-6 items-center px-1 pb-[env(safe-area-inset-bottom)]">
+          <NavTab to="/" label="Início" icon={Home} active={pathname === "/"} badge={pendingCount} />
           <NavTab
             to="/adversarios"
             label="Adversários"
@@ -44,6 +48,12 @@ export function AppLayout() {
             </Link>
           </div>
 
+          <NavTab
+            to="/torneios"
+            label="Torneios"
+            icon={Trophy}
+            active={pathname.startsWith("/torneios")}
+          />
           <NavTab
             to="/historico"
             label="Histórico"
@@ -71,11 +81,13 @@ function NavTab({
   label,
   icon: Icon,
   active,
+  badge = 0,
 }: {
-  to: "/" | "/perfil" | "/historico" | "/adversarios";
+  to: "/" | "/perfil" | "/historico" | "/adversarios" | "/torneios";
   label: string;
   icon: typeof UserRound;
   active: boolean;
+  badge?: number;
 }) {
   return (
     <Link
@@ -89,11 +101,12 @@ function NavTab({
     >
       <span
         className={cn(
-          "flex h-7 w-10 items-center justify-center rounded-full transition-colors",
+          "relative flex h-7 w-10 items-center justify-center rounded-full transition-colors",
           active && "bg-primary/12",
         )}
       >
         <Icon className="size-5" aria-hidden />
+        {badge > 0 ? <span className="absolute -top-1 -right-1 grid min-w-4 place-items-center rounded-full bg-destructive px-1 text-[0.6rem] text-white">{badge}</span> : null}
       </span>
       {label}
     </Link>
