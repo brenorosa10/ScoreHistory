@@ -39,7 +39,7 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
         bool Shuffle,
         IReadOnlyList<CategoryInput>? Categories);
 
-    public sealed record ResultRequest(string Score, Guid WinnerParticipantId);
+    public sealed record ResultRequest(string Score, Guid WinnerParticipantId, bool Walkover = false);
 
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken cancellationToken)
@@ -218,10 +218,13 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
         }
 
         var wonForA = request.WinnerParticipantId == a.Id ? true : false;
-        var scoreError = ScoreRules.Validate(request.Score, wonForA, tournament.Sport ?? Sports.Tennis);
-        if (scoreError is not null)
+        if (!request.Walkover)
         {
-            return BadRequest(new { message = scoreError });
+            var scoreError = ScoreRules.Validate(request.Score, wonForA, tournament.Sport ?? Sports.Tennis);
+            if (scoreError is not null)
+            {
+                return BadRequest(new { message = scoreError });
+            }
         }
 
         if (match.WinnerParticipantId is not null && DownstreamPlayed(matches, match))
@@ -236,14 +239,23 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
             ClearDownstream(matches, match);
         }
 
-        match.Score = request.Score.Trim();
+        match.Score = request.Walkover ? "W.O." : request.Score.Trim();
+        match.Walkover = request.Walkover;
         match.WinnerParticipantId = request.WinnerParticipantId;
-        if (single)
+        if (single || match.Phase == "knockout")
         {
             PlaceWinner(matches, match, request.WinnerParticipantId);
         }
 
-        await WriteHistory(tournament, match, a, b, request.Score.Trim(), wonForA, cancellationToken);
+        if (category?.Format == "groups")
+        {
+            StageSheets.SyncKnockout(category, participants, matches);
+        }
+
+        if (!request.Walkover)
+        {
+            await WriteHistory(tournament, match, a, b, request.Score.Trim(), wonForA, cancellationToken);
+        }
         await db.SaveChangesAsync(cancellationToken);
         await FinishIfDone(tournament, matches, participants, cancellationToken);
         return Ok(await View(tournament, userId.Value, cancellationToken));
@@ -721,6 +733,7 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
             tournament.BestOf,
             tournament.Status,
             tournament.ChampionName,
+            tournament.CircuitId,
             isOwner = tournament.OwnerUserId == userId,
             categories = categories.Select(category =>
             {

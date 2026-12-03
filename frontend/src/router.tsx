@@ -33,6 +33,7 @@ import { StatsPage } from "@/pages/stats-page";
 import { InvitePage } from "@/pages/invite-page";
 import { NewTournamentPage } from "@/pages/new-tournament-page";
 import { ChampionsPage } from "@/pages/champions-page";
+import { CircuitPage } from "@/pages/circuit-page";
 import { EditTournamentPage } from "@/pages/edit-tournament-page";
 import { PublicTournamentPage } from "@/pages/public-tournament-page";
 import { SchedulePage } from "@/pages/schedule-page";
@@ -307,6 +308,12 @@ const newTournamentRoute = createRoute({
   component: NewTournamentPage,
 });
 
+const circuitRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/circuitos/$circuitId",
+  component: CircuitPage,
+});
+
 const scheduleRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/torneios/$tournamentId/programacao",
@@ -359,6 +366,7 @@ const routeTree = rootRoute.addChildren([
     editMatchRoute,
     tournamentsRoute,
     newTournamentRoute,
+    circuitRoute,
     scheduleRoute,
     championsRoute,
     editTournamentRoute,
