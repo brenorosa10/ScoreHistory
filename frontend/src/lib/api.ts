@@ -1096,6 +1096,11 @@ export type TournamentFixture = {
   score?: string | null;
   bye: boolean;
   walkover?: boolean;
+  gameNumber?: number | null;
+  scheduledOn?: string | null;
+  startTime?: string | null;
+  court?: string | null;
+  phase?: string;
   canEdit: boolean;
 };
 
@@ -1115,6 +1120,9 @@ export type TournamentCategory = {
   name: string;
   format: string;
   bestOf?: number | null;
+  groupCount?: number;
+  qualifyCount?: number;
+  superTiebreak?: boolean;
   status: string;
   championName?: string | null;
   participants: TournamentParticipant[];
@@ -1139,13 +1147,15 @@ export type TournamentDetail = {
 
 export type TournamentCategoryInput = {
   name: string;
-  format: "single" | "robin";
+  format: "single" | "robin" | "groups";
   bestOf?: number | null;
   opponentIds: string[];
   personIds: string[];
   guestNames: string[];
   includeSelf: boolean;
   shuffle: boolean;
+  groupCount?: number;
+  qualifyCount?: number;
 };
 
 export async function listTournaments(): Promise<TournamentSummary[]> {
@@ -1230,6 +1240,20 @@ export async function reorderSeeds(id: string, categoryId: string, ids: string[]
 export async function withdrawParticipant(id: string, participantId: string, mode: "walkover" | "annul"): Promise<void> {
   const response = await fetch(`${API_URL}/api/tournaments/${id}/participants/${participantId}/withdraw`, { method: "POST", headers: authHeaders(), body: JSON.stringify({ mode }) });
   if (!response.ok) throw new ApiError(await readError(response, "Não foi possível registrar a desistência."), response.status);
+}
+
+export async function suggestSchedule(id: string): Promise<void> {
+  const response = await fetch(`${API_URL}/api/tournaments/${id}/schedule/suggest`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ courts: 2, slots: ["16:00", "18:00", "19:00", "20:00"] }),
+  });
+  if (!response.ok) throw new ApiError(await readError(response, "Não foi possível montar a programação."), response.status);
+}
+
+export async function togglePublicTournament(id: string): Promise<{ token: string | null }> {
+  const response = await fetch(`${API_URL}/api/tournaments/${id}/public`, { method: "POST", headers: authHeaders() });
+  return parseJson(response, "Não foi possível alterar o link público.");
 }
 
 export async function saveTournamentResult(id: string, matchId: string, score: string, winnerParticipantId: string): Promise<TournamentDetail> {

@@ -447,6 +447,28 @@ static async Task EnsureSchemaAsync(IServiceProvider services)
             ALTER TABLE tournament_participants ADD COLUMN IF NOT EXISTS "WithdrawalMode" character varying(16);
             ALTER TABLE tournament_matches ADD COLUMN IF NOT EXISTS "Walkover" boolean NOT NULL DEFAULT false;
             ALTER TABLE tournament_matches ADD COLUMN IF NOT EXISTS "Voided" boolean NOT NULL DEFAULT false;
+            ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS "PublicToken" character varying(64);
+            ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS "CircuitId" uuid;
+            ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS "StageOrder" integer NOT NULL DEFAULT 0;
+            ALTER TABLE tournament_categories ADD COLUMN IF NOT EXISTS "GroupCount" integer NOT NULL DEFAULT 1;
+            ALTER TABLE tournament_categories ADD COLUMN IF NOT EXISTS "QualifyCount" integer NOT NULL DEFAULT 1;
+            ALTER TABLE tournament_categories ADD COLUMN IF NOT EXISTS "SuperTiebreak" boolean NOT NULL DEFAULT false;
+            ALTER TABLE tournament_participants ADD COLUMN IF NOT EXISTS "GroupIndex" integer;
+            ALTER TABLE tournament_matches ADD COLUMN IF NOT EXISTS "GameNumber" integer;
+            ALTER TABLE tournament_matches ADD COLUMN IF NOT EXISTS "ScheduledOn" date;
+            ALTER TABLE tournament_matches ADD COLUMN IF NOT EXISTS "StartTime" character varying(8);
+            ALTER TABLE tournament_matches ADD COLUMN IF NOT EXISTS "Court" character varying(40);
+            ALTER TABLE tournament_matches ADD COLUMN IF NOT EXISTS "Phase" character varying(16) NOT NULL DEFAULT 'main';
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_tournaments_PublicToken" ON tournaments ("PublicToken") WHERE "PublicToken" IS NOT NULL;
+
+            CREATE TABLE IF NOT EXISTS circuits (
+                "Id" uuid NOT NULL,
+                "UserId" uuid NOT NULL,
+                "Name" character varying(120) NOT NULL,
+                "PointsJson" character varying(500) NOT NULL,
+                CONSTRAINT "PK_circuits" PRIMARY KEY ("Id")
+            );
+            CREATE INDEX IF NOT EXISTS "IX_circuits_UserId" ON circuits ("UserId");
 
             INSERT INTO ball_cans ("Id", "UserId", "Name", "CanPrice", "LastOpenedAt", "SortOrder")
             SELECT gen_random_uuid(), finance."UserId", finance."BallName", finance."BallCanPrice", finance."LastBallCanOpenedAt", 0

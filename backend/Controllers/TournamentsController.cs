@@ -21,7 +21,10 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
         IReadOnlyList<Guid>? PersonIds,
         IReadOnlyList<string>? GuestNames,
         bool IncludeSelf,
-        bool Shuffle);
+        bool Shuffle,
+        int GroupCount = 2,
+        int QualifyCount = 2,
+        bool SuperTiebreak = false);
 
     public sealed record CreateRequest(
         string Name,
@@ -100,7 +103,7 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
         var inputs = request.Categories is { Count: > 0 }
             ? request.Categories
             : [new CategoryInput("Geral", request.Format ?? "", request.BestOf, request.OpponentIds, [], [], request.IncludeSelf, request.Shuffle)];
-        if (inputs.Any(item => item.Format is not ("single" or "robin")))
+        if (inputs.Any(item => item.Format is not ("single" or "robin" or "groups")))
         {
             return BadRequest(new { message = "Formato inválido." });
         }
@@ -132,7 +135,10 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
                 Name = input.Name.Trim(),
                 Format = input.Format,
                 BestOf = input.BestOf is 1 or 3 or 5 ? input.BestOf : null,
-                SortOrder = order++
+                SortOrder = order++,
+                GroupCount = Math.Max(1, input.GroupCount),
+                QualifyCount = Math.Max(1, input.QualifyCount),
+                SuperTiebreak = input.SuperTiebreak
             };
             db.TournamentCategories.Add(category);
             var built = await BuildParticipants(userId.Value, me, tournament.Id, category.Id, input, cancellationToken);
@@ -345,6 +351,45 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
 
     private void AddFixtures(Guid tournamentId, TournamentCategory category, List<TournamentParticipant> participants)
     {
+        if (category.Format == "groups")
+        {
+            var groups = StageLogic.SnakeGroups(participants.Count, category.GroupCount);
+            for (var i = 0; i < participants.Count; i++)
+            {
+                participants[i].GroupIndex = groups[i];
+            }
+
+            foreach (var fixture in StageLogic.GroupFixtures(groups))
+            {
+                db.TournamentMatches.Add(new TournamentMatch
+                {
+                    TournamentId = tournamentId,
+                    CategoryId = category.Id,
+                    Round = fixture.Round,
+                    Slot = fixture.Slot,
+                    RoundLabel = $"Grupo {(char)('A' + fixture.Group)}",
+                    ParticipantAId = participants[fixture.A].Id,
+                    ParticipantBId = participants[fixture.B].Id,
+                    Phase = "group"
+                });
+            }
+
+            foreach (var slot in StageLogic.Knockout(category.GroupCount, category.QualifyCount))
+            {
+                db.TournamentMatches.Add(new TournamentMatch
+                {
+                    TournamentId = tournamentId,
+                    CategoryId = category.Id,
+                    Round = 100 + slot.Round,
+                    Slot = slot.Slot,
+                    RoundLabel = slot.Label,
+                    Phase = "knockout"
+                });
+            }
+
+            return;
+        }
+
         var generated = category.Format == "single"
             ? TournamentLogic.SingleElimination(participants.Count)
             : TournamentLogic.RoundRobin(participants.Count);
@@ -362,7 +407,8 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
                 ParticipantAId = a,
                 ParticipantBId = b,
                 WinnerParticipantId = item.Bye ? a : null,
-                Bye = item.Bye
+                Bye = item.Bye,
+                Phase = "main"
             });
         }
     }
@@ -703,6 +749,9 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
                     category.Name,
                     category.Format,
                     category.BestOf,
+                    category.GroupCount,
+                    category.QualifyCount,
+                    category.SuperTiebreak,
                     category.Status,
                     category.ChampionName,
                     participants = people.Select(item => new
@@ -728,6 +777,11 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
                         item.Score,
                         item.Bye,
                         item.Walkover,
+                        item.GameNumber,
+                        item.ScheduledOn,
+                        item.StartTime,
+                        item.Court,
+                        item.Phase,
                         canEdit = !item.Walkover && (tournament.OwnerUserId == userId || people.Any(person =>
                             (person.Id == item.ParticipantAId || person.Id == item.ParticipantBId) && person.LinkedUserId == userId))
                     }),

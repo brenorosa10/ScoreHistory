@@ -64,11 +64,22 @@ export function NewTournamentPage() {
               <Input id={`cat-${index}`} value={category.name} onChange={(event) => patch(index, { name: event.target.value })} required />
             </Field>
             <Field label="Formato" htmlFor={`format-${index}`}>
-              <select id={`format-${index}`} className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={category.format} onChange={(event) => patch(index, { format: event.target.value as "single" | "robin" })}>
+              <select id={`format-${index}`} className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={category.format} onChange={(event) => patch(index, { format: event.target.value as "single" | "robin" | "groups" })}>
                 <option value="single">Eliminatória simples</option>
                 <option value="robin">Todos contra todos</option>
+                <option value="groups">Grupos + mata-mata</option>
               </select>
             </Field>
+            {category.format === "groups" ? (
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="Grupos" htmlFor={`groups-${index}`}>
+                  <Input id={`groups-${index}`} inputMode="numeric" value={String(category.groupCount ?? 2)} onChange={(event) => patch(index, { groupCount: Number(event.target.value) || 1 })} />
+                </Field>
+                <Field label="Classificados" htmlFor={`qualify-${index}`}>
+                  <Input id={`qualify-${index}`} inputMode="numeric" value={String(category.qualifyCount ?? 2)} onChange={(event) => patch(index, { qualifyCount: Number(event.target.value) || 1 })} />
+                </Field>
+              </div>
+            ) : null}
             <label className="flex gap-2 text-sm"><input type="checkbox" checked={category.includeSelf} onChange={(event) => patch(index, { includeSelf: event.target.checked })} /> Eu participo</label>
             <label className="flex gap-2 text-sm"><input type="checkbox" checked={category.shuffle} onChange={(event) => patch(index, { shuffle: event.target.checked })} /> Sortear a ordem</label>
             <fieldset className="grid gap-2">
