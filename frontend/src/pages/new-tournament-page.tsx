@@ -5,29 +5,51 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { createTournament } from "@/lib/api";
+import { Textarea } from "@/components/ui/textarea";
+import { createTournament, listTournamentPeople, type TournamentCategoryInput } from "@/lib/api";
 import { opponentsQueryOptions } from "@/lib/queries";
+
+type Draft = TournamentCategoryInput & { guests: string };
+
+const emptyCategory = (): Draft => ({
+  name: "Geral",
+  format: "single",
+  bestOf: null,
+  opponentIds: [],
+  personIds: [],
+  guestNames: [],
+  includeSelf: false,
+  shuffle: false,
+  guests: "",
+});
 
 export function NewTournamentPage() {
   const navigate = useNavigate();
   const opponents = useQuery(opponentsQueryOptions({ page: 1, pageSize: 100 }));
+  const people = useQuery({ queryKey: ["tournament-people"], queryFn: listTournamentPeople });
   const [name, setName] = useState("");
-  const [format, setFormat] = useState<"single" | "robin">("single");
-  const [bestOf, setBestOf] = useState<number | null>(null);
-  const [includeSelf, setIncludeSelf] = useState(true);
-  const [shuffle, setShuffle] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [categories, setCategories] = useState<Draft[]>([emptyCategory()]);
   const mutation = useMutation({
-    mutationFn: () => createTournament({ name, format, bestOf, includeSelf, shuffle, opponentIds: selected }),
+    mutationFn: () =>
+      createTournament({
+        name,
+        categories: categories.map((category) => ({
+          ...category,
+          guestNames: category.guests.split("\n").map((line) => line.trim()).filter(Boolean),
+        })),
+      }),
     onSuccess: (tournament) => void navigate({ to: "/torneios/$tournamentId", params: { tournamentId: tournament.id } }),
   });
-  const items = opponents.data?.items ?? [];
+
+  function patch(index: number, next: Partial<Draft>) {
+    setCategories((current) => current.map((item, position) => (position === index ? { ...item, ...next } : item)));
+  }
 
   return (
     <>
       <PageHeader title="Novo torneio" back />
       <form
-        className="grid gap-4 px-4 pt-4"
+        className="grid gap-4 px-4 pt-4 pb-8"
         onSubmit={(event) => {
           event.preventDefault();
           mutation.mutate();
@@ -36,36 +58,61 @@ export function NewTournamentPage() {
         <Field label="Nome" htmlFor="name">
           <Input id="name" value={name} onChange={(event) => setName(event.target.value)} required />
         </Field>
-        <Field label="Formato" htmlFor="format">
-          <select id="format" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={format} onChange={(event) => setFormat(event.target.value as "single" | "robin")}>
-            <option value="single">Eliminatória simples</option>
-            <option value="robin">Todos contra todos</option>
-          </select>
-        </Field>
-        <Field label="Sets" htmlFor="bestOf" hint="opcional">
-          <select id="bestOf" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={bestOf ?? ""} onChange={(event) => setBestOf(event.target.value ? Number(event.target.value) : null)}>
-            <option value="">Sem limite</option>
-            <option value="1">1 set</option>
-            <option value="3">Melhor de 3</option>
-            <option value="5">Melhor de 5</option>
-          </select>
-        </Field>
-        <label className="flex gap-2 text-sm"><input type="checkbox" checked={includeSelf} onChange={(event) => setIncludeSelf(event.target.checked)} /> Eu participo</label>
-        <label className="flex gap-2 text-sm"><input type="checkbox" checked={shuffle} onChange={(event) => setShuffle(event.target.checked)} /> Sortear a ordem</label>
-        <fieldset className="grid gap-2">
-          <legend className="text-sm font-medium">Participantes</legend>
-          {items.map((opponent) => (
-            <label key={opponent.id} className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={selected.includes(opponent.id)}
-                onChange={(event) => setSelected((current) => event.target.checked ? [...current, opponent.id] : current.filter((id) => id !== opponent.id))}
-              />
-              {opponent.name}
-              {opponent.linked ? <span className="rounded-full bg-primary/10 px-2 text-xs text-primary">vinculado</span> : null}
-            </label>
-          ))}
-        </fieldset>
+        {categories.map((category, index) => (
+          <section key={index} className="grid gap-3 rounded-2xl border bg-card p-4">
+            <Field label="Categoria" htmlFor={`cat-${index}`}>
+              <Input id={`cat-${index}`} value={category.name} onChange={(event) => patch(index, { name: event.target.value })} required />
+            </Field>
+            <Field label="Formato" htmlFor={`format-${index}`}>
+              <select id={`format-${index}`} className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={category.format} onChange={(event) => patch(index, { format: event.target.value as "single" | "robin" })}>
+                <option value="single">Eliminatória simples</option>
+                <option value="robin">Todos contra todos</option>
+              </select>
+            </Field>
+            <label className="flex gap-2 text-sm"><input type="checkbox" checked={category.includeSelf} onChange={(event) => patch(index, { includeSelf: event.target.checked })} /> Eu participo</label>
+            <label className="flex gap-2 text-sm"><input type="checkbox" checked={category.shuffle} onChange={(event) => patch(index, { shuffle: event.target.checked })} /> Sortear a ordem</label>
+            <fieldset className="grid gap-2">
+              <legend className="text-sm font-medium">Adversários</legend>
+              {(opponents.data?.items ?? []).map((opponent) => (
+                <label key={opponent.id} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={category.opponentIds.includes(opponent.id)}
+                    onChange={(event) => patch(index, { opponentIds: event.target.checked ? [...category.opponentIds, opponent.id] : category.opponentIds.filter((id) => id !== opponent.id) })}
+                  />
+                  {opponent.name}
+                  {opponent.linked ? <span className="rounded-full bg-primary/10 px-2 text-xs text-primary">vinculado</span> : null}
+                </label>
+              ))}
+            </fieldset>
+            {(people.data ?? []).length > 0 ? (
+              <fieldset className="grid gap-2">
+                <legend className="text-sm font-medium">Pessoas do torneio</legend>
+                {people.data?.map((person) => (
+                  <label key={person.id} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={category.personIds.includes(person.id)}
+                      onChange={(event) => patch(index, { personIds: event.target.checked ? [...category.personIds, person.id] : category.personIds.filter((id) => id !== person.id) })}
+                    />
+                    {person.name}
+                  </label>
+                ))}
+              </fieldset>
+            ) : null}
+            <Field label="Cadastro rápido" htmlFor={`guests-${index}`} hint="um nome por linha, só neste torneio">
+              <Textarea id={`guests-${index}`} value={category.guests} onChange={(event) => patch(index, { guests: event.target.value })} placeholder={"Ana Souza\nBruno Lima"} />
+            </Field>
+            {categories.length > 1 ? (
+              <Button type="button" variant="outline" onClick={() => setCategories((current) => current.filter((_, position) => position !== index))}>
+                Remover categoria
+              </Button>
+            ) : null}
+          </section>
+        ))}
+        <Button type="button" variant="outline" onClick={() => setCategories((current) => [...current, { ...emptyCategory(), name: "" }])}>
+          Adicionar categoria
+        </Button>
         {mutation.isError ? <p className="text-sm text-destructive">{mutation.error.message}</p> : null}
         <Button type="submit" disabled={mutation.isPending}>Criar chave</Button>
       </form>

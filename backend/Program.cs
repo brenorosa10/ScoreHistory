@@ -400,6 +400,49 @@ static async Task EnsureSchemaAsync(IServiceProvider services)
             );
             CREATE INDEX IF NOT EXISTS "IX_tournament_matches_TournamentId" ON tournament_matches ("TournamentId");
 
+            CREATE TABLE IF NOT EXISTS tournament_categories (
+                "Id" uuid NOT NULL,
+                "TournamentId" uuid NOT NULL,
+                "Name" character varying(80) NOT NULL,
+                "Format" character varying(16) NOT NULL,
+                "BestOf" integer,
+                "Status" character varying(16) NOT NULL,
+                "ChampionName" character varying(120),
+                "SortOrder" integer NOT NULL,
+                CONSTRAINT "PK_tournament_categories" PRIMARY KEY ("Id"),
+                CONSTRAINT "FK_tournament_categories_tournaments" FOREIGN KEY ("TournamentId") REFERENCES tournaments ("Id") ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS "IX_tournament_categories_TournamentId" ON tournament_categories ("TournamentId");
+
+            CREATE TABLE IF NOT EXISTS tournament_people (
+                "Id" uuid NOT NULL,
+                "UserId" uuid NOT NULL,
+                "Name" character varying(120) NOT NULL,
+                CONSTRAINT "PK_tournament_people" PRIMARY KEY ("Id")
+            );
+            CREATE INDEX IF NOT EXISTS "IX_tournament_people_UserId" ON tournament_people ("UserId");
+
+            ALTER TABLE tournament_participants ADD COLUMN IF NOT EXISTS "CategoryId" uuid;
+            ALTER TABLE tournament_participants ADD COLUMN IF NOT EXISTS "PersonId" uuid;
+            ALTER TABLE tournament_matches ADD COLUMN IF NOT EXISTS "CategoryId" uuid;
+
+            INSERT INTO tournament_categories ("Id", "TournamentId", "Name", "Format", "BestOf", "Status", "ChampionName", "SortOrder")
+            SELECT gen_random_uuid(), t."Id", 'Geral', t."Format", t."BestOf", t."Status", t."ChampionName", 0
+            FROM tournaments t
+            WHERE NOT EXISTS (
+                SELECT 1 FROM tournament_categories c WHERE c."TournamentId" = t."Id"
+            );
+
+            UPDATE tournament_participants p
+            SET "CategoryId" = c."Id"
+            FROM tournament_categories c
+            WHERE p."CategoryId" IS NULL AND c."TournamentId" = p."TournamentId" AND c."SortOrder" = 0;
+
+            UPDATE tournament_matches m
+            SET "CategoryId" = c."Id"
+            FROM tournament_categories c
+            WHERE m."CategoryId" IS NULL AND c."TournamentId" = m."TournamentId" AND c."SortOrder" = 0;
+
             INSERT INTO ball_cans ("Id", "UserId", "Name", "CanPrice", "LastOpenedAt", "SortOrder")
             SELECT gen_random_uuid(), finance."UserId", finance."BallName", finance."BallCanPrice", finance."LastBallCanOpenedAt", 0
             FROM user_finance finance

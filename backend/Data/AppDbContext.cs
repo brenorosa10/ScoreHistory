@@ -19,6 +19,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Goal> Goals => Set<Goal>();
     public DbSet<OpponentInvite> OpponentInvites => Set<OpponentInvite>();
     public DbSet<Tournament> Tournaments => Set<Tournament>();
+    public DbSet<TournamentCategory> TournamentCategories => Set<TournamentCategory>();
+    public DbSet<TournamentPerson> TournamentPeople => Set<TournamentPerson>();
     public DbSet<TournamentParticipant> TournamentParticipants => Set<TournamentParticipant>();
     public DbSet<TournamentMatch> TournamentMatches => Set<TournamentMatch>();
 
@@ -130,6 +132,24 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(item => item.Name).HasMaxLength(120).IsRequired();
             entity.Property(item => item.Format).HasMaxLength(16).IsRequired();
             entity.Property(item => item.Status).HasMaxLength(16).IsRequired();
+        });
+
+        modelBuilder.Entity<TournamentCategory>(entity =>
+        {
+            entity.ToTable("tournament_categories");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Name).HasMaxLength(80).IsRequired();
+            entity.Property(item => item.Format).HasMaxLength(16).IsRequired();
+            entity.Property(item => item.Status).HasMaxLength(16).IsRequired();
+            entity.HasOne<Tournament>().WithMany().HasForeignKey(item => item.TournamentId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TournamentPerson>(entity =>
+        {
+            entity.ToTable("tournament_people");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Name).HasMaxLength(120).IsRequired();
+            entity.HasIndex(item => item.UserId);
         });
 
         modelBuilder.Entity<TournamentParticipant>(entity =>

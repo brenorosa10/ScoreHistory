@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ScoreBuilder } from "@/components/score-builder";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { deleteTournament, getTournament, saveTournamentResult, type TournamentDetail } from "@/lib/api";
+import { deleteTournament, getTournament, promoteParticipant, saveTournamentResult, type TournamentCategory, type TournamentDetail } from "@/lib/api";
 import { emptySet, formatScore, scoreFieldError, suggestResult, type ScoreEntry } from "@/lib/score";
 
 export function TournamentDetailPage() {
@@ -22,6 +22,7 @@ export function TournamentDetailPage() {
     mutationFn: () => deleteTournament(tournamentId),
     onSuccess: () => void navigate({ to: "/torneios" }),
   });
+  const [categoryId, setCategoryId] = useState<string | null>(null);
 
   if (!online) {
     return (
@@ -33,27 +34,50 @@ export function TournamentDetailPage() {
   }
 
   const data = tournament.data;
+  const category = data?.categories.find((item) => item.id === categoryId) ?? data?.categories[0];
   return (
     <>
       <PageHeader title={data?.name ?? "Torneio"} back />
-      {tournament.isPending || !data ? <p className="px-4 pt-4 text-sm text-muted-foreground">Carregando…</p> : null}
-      {data ? (
+      {tournament.isPending || !data || !category ? <p className="px-4 pt-4 text-sm text-muted-foreground">Carregando…</p> : null}
+      {data && category ? (
         <main className="grid gap-4 px-4 pt-4">
+          <p className="text-sm text-muted-foreground">{data.status === "finished" ? "Finalizado" : "Em andamento"}</p>
+          {data.categories.length > 1 ? (
+            <div className="flex gap-2 overflow-x-auto">
+              {data.categories.map((item) => (
+                <button key={item.id} type="button" onClick={() => setCategoryId(item.id)} className={item.id === category.id ? "shrink-0 rounded-full bg-primary px-3 py-1 text-sm text-primary-foreground" : "shrink-0 rounded-full bg-muted px-3 py-1 text-sm"}>
+                  {item.name}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm font-medium">{category.name}</p>
+          )}
           <p className="text-sm text-muted-foreground">
-            {data.format === "single" ? "Eliminatória simples" : "Todos contra todos"}
-            {data.bestOf ? ` · melhor de ${data.bestOf}` : ""}
-            {" · "}
-            {data.status === "finished" ? "Finalizado" : "Em andamento"}
+            {category.format === "single" ? "Eliminatória simples" : "Todos contra todos"}
+            {category.bestOf ? ` · melhor de ${category.bestOf}` : ""}
           </p>
-          {data.championName ? (
+          {category.championName ? (
             <section className="grid gap-2 rounded-2xl bg-primary p-4 text-primary-foreground">
-              <p className="flex items-center gap-2 text-sm font-medium"><Trophy className="size-4" /> Campeão</p>
-              <p className="text-2xl font-bold">{data.championName}</p>
-              <Button type="button" variant="secondary" onClick={() => void shareChampion(data)}>Compartilhar</Button>
+              <p className="flex items-center gap-2 text-sm font-medium"><Trophy className="size-4" /> Campeão · {category.name}</p>
+              <p className="text-2xl font-bold break-words">{category.championName}</p>
+              <Button type="button" variant="secondary" onClick={() => void shareChampion(data.name, category.name, category.championName ?? "")}>Compartilhar</Button>
             </section>
           ) : null}
-          {data.format === "robin" && data.standings ? <Standings rows={data.standings} /> : null}
-          <Bracket tournament={data} onSaved={(next) => queryClient.setQueryData(["tournament", tournamentId], next)} />
+          {data.isOwner ? (
+            <ul className="grid gap-1 text-sm">
+              {category.participants.filter((item) => item.tournamentOnly).map((item) => (
+                <li key={item.id} className="flex items-center justify-between gap-2">
+                  <span className="break-words">{item.name}</span>
+                  <button type="button" className="shrink-0 text-xs font-medium text-primary" onClick={() => void promoteParticipant(data.id, item.id).then((next) => queryClient.setQueryData(["tournament", tournamentId], next))}>
+                    Adicionar aos adversários
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {category.format === "robin" && category.standings ? <Standings rows={category.standings} /> : null}
+          <Bracket tournamentId={data.id} category={category} onSaved={(next) => queryClient.setQueryData(["tournament", tournamentId], next)} />
           {data.isOwner ? (
             <Button type="button" variant="outline" onClick={() => { if (window.confirm("Excluir o torneio? As partidas já criadas no histórico permanecem.")) remove.mutate(); }}>
               Excluir torneio
@@ -65,7 +89,7 @@ export function TournamentDetailPage() {
   );
 }
 
-function Standings({ rows }: { rows: NonNullable<TournamentDetail["standings"]> }) {
+function Standings({ rows }: { rows: NonNullable<TournamentCategory["standings"]> }) {
   return (
     <section className="overflow-x-auto rounded-2xl border">
       <table className="w-full text-left text-xs">
@@ -92,55 +116,60 @@ function Standings({ rows }: { rows: NonNullable<TournamentDetail["standings"]> 
   );
 }
 
-function Bracket({ tournament, onSaved }: { tournament: TournamentDetail; onSaved: (next: TournamentDetail) => void }) {
-  const names = new Map(tournament.participants.map((item) => [item.id, item.name]));
-  const rounds = [...new Set(tournament.matches.map((item) => item.round))];
+function Bracket({ tournamentId, category, onSaved }: { tournamentId: string; category: TournamentCategory; onSaved: (next: TournamentDetail) => void }) {
+  const names = new Map(category.participants.map((item) => [item.id, item.name]));
+  const rounds = [...new Set(category.matches.map((item) => item.round))];
   const [editing, setEditing] = useState<string | null>(null);
+  const match = category.matches.find((item) => item.id === editing);
   return (
-    <div className="flex gap-3 overflow-x-auto pb-2">
-      {rounds.map((round) => (
-        <div key={round} className="grid w-56 shrink-0 content-start gap-2">
-          <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{tournament.matches.find((item) => item.round === round)?.roundLabel}</h2>
-          {tournament.matches.filter((item) => item.round === round).map((match) => (
-            <article key={match.id} className="grid gap-1 rounded-xl border bg-card p-2 text-sm">
-              <Player name={match.participantAId ? names.get(match.participantAId) ?? "A definir" : "A definir"} winner={match.winnerParticipantId === match.participantAId && !!match.winnerParticipantId} />
-              <Player name={match.bye ? "BYE" : match.participantBId ? names.get(match.participantBId) ?? "A definir" : "A definir"} winner={match.winnerParticipantId === match.participantBId && !!match.winnerParticipantId} />
-              {match.score ? <p className="text-xs text-muted-foreground">{match.score}</p> : null}
-              {match.canEdit && !match.bye && match.participantAId && match.participantBId ? (
-                <button type="button" className="text-left text-xs font-medium text-primary" onClick={() => setEditing(editing === match.id ? null : match.id)}>
-                  {match.score ? "Corrigir" : "Lançar resultado"}
-                </button>
-              ) : null}
-              {editing === match.id && match.participantAId && match.participantBId ? (
-                <ResultForm
-                  tournamentId={tournament.id}
-                  matchId={match.id}
-                  aId={match.participantAId}
-                  bId={match.participantBId}
-                  aName={names.get(match.participantAId) ?? "A"}
-                  bName={names.get(match.participantBId) ?? "B"}
-                  onSaved={(next) => { onSaved(next); setEditing(null); }}
-                />
-              ) : null}
-            </article>
-          ))}
-        </div>
-      ))}
-    </div>
+    <>
+      <div className="flex gap-3 overflow-x-auto pb-2">
+        {rounds.map((round) => (
+          <div key={round} className="grid w-56 shrink-0 content-start gap-2">
+            <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{category.matches.find((item) => item.round === round)?.roundLabel}</h2>
+            {category.matches.filter((item) => item.round === round).map((item) => (
+              <article key={item.id} className="grid gap-1 rounded-xl border bg-card p-2 text-sm">
+                <Player name={item.participantAId ? names.get(item.participantAId) ?? "A definir" : "A definir"} winner={item.winnerParticipantId === item.participantAId && !!item.winnerParticipantId} />
+                <Player name={item.bye ? "BYE" : item.participantBId ? names.get(item.participantBId) ?? "A definir" : "A definir"} winner={item.winnerParticipantId === item.participantBId && !!item.winnerParticipantId} />
+                {item.score ? <p className="text-xs text-muted-foreground">{item.score}</p> : null}
+                {item.canEdit && !item.bye && item.participantAId && item.participantBId ? (
+                  <button type="button" className="text-left text-xs font-medium text-primary" onClick={() => setEditing(item.id)}>
+                    {item.score ? "Corrigir" : "Lançar resultado"}
+                  </button>
+                ) : null}
+              </article>
+            ))}
+          </div>
+        ))}
+      </div>
+      {match?.participantAId && match.participantBId ? (
+        <ResultSheet
+          tournamentId={tournamentId}
+          matchId={match.id}
+          aId={match.participantAId}
+          bId={match.participantBId}
+          aName={names.get(match.participantAId) ?? "Jogador A"}
+          bName={names.get(match.participantBId) ?? "Jogador B"}
+          onClose={() => setEditing(null)}
+          onSaved={(next) => { onSaved(next); setEditing(null); }}
+        />
+      ) : null}
+    </>
   );
 }
 
 function Player({ name, winner }: { name: string; winner: boolean }) {
-  return <p className={winner ? "font-semibold text-success" : ""}>{name}</p>;
+  return <p className={winner ? "font-semibold break-words text-success" : "break-words"}>{name}</p>;
 }
 
-function ResultForm({
+function ResultSheet({
   tournamentId,
   matchId,
   aId,
   bId,
   aName,
   bName,
+  onClose,
   onSaved,
 }: {
   tournamentId: string;
@@ -149,6 +178,7 @@ function ResultForm({
   bId: string;
   aName: string;
   bName: string;
+  onClose: () => void;
   onSaved: (next: TournamentDetail) => void;
 }) {
   const [sets, setSets] = useState<ScoreEntry[]>([emptySet()]);
@@ -159,37 +189,49 @@ function ResultForm({
     onSuccess: onSaved,
   });
   return (
-    <form
-      className="grid gap-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const message = scoreFieldError(sets);
-        if (message) {
-          setWarning(message);
-          return;
-        }
-        const suggested = suggestResult(sets);
-        const marked = winner === aId ? "true" : "false";
-        setWarning(suggested && suggested !== "draw" && suggested !== marked ? "O placar não bate com o vencedor marcado. O resultado será salvo mesmo assim." : null);
-        mutation.mutate();
-      }}
-    >
-      <p className="text-xs text-muted-foreground">Placar de {aName}</p>
-      <ScoreBuilder value={sets} onChange={setSets} />
-      <label className="text-xs">Vencedor
-        <select className="mt-1 h-9 w-full rounded-md border bg-background px-2" value={winner} onChange={(event) => setWinner(event.target.value)}>
-          <option value={aId}>{aName}</option>
-          <option value={bId}>{bName}</option>
-        </select>
-      </label>
-      {warning ? <p className="text-xs text-warning">{warning}</p> : null}
-      {mutation.isError ? <p className="text-xs text-destructive">{mutation.error.message}</p> : null}
-      <Button type="submit" size="sm" disabled={mutation.isPending}>Salvar</Button>
-    </form>
+    <div className="fixed inset-0 z-50 flex items-end bg-black/40">
+      <form
+        className="flex max-h-[92svh] w-full flex-col rounded-t-3xl bg-background shadow-lg"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const message = scoreFieldError(sets);
+          if (message) {
+            setWarning(message);
+            return;
+          }
+          const suggested = suggestResult(sets);
+          const marked = winner === aId ? "true" : "false";
+          setWarning(suggested && suggested !== "draw" && suggested !== marked ? "O placar não bate com o vencedor marcado. O resultado será salvo mesmo assim." : null);
+          mutation.mutate();
+        }}
+      >
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4">
+          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Resultado</p>
+          <p className="mt-1 text-lg font-bold break-words">{aName}</p>
+          <p className="text-sm text-muted-foreground">contra</p>
+          <p className="text-lg font-bold break-words">{bName}</p>
+          <div className="mt-4">
+            <ScoreBuilder value={sets} onChange={setSets} large homeName={aName} awayName={bName} />
+          </div>
+          <label className="mt-3 grid gap-1 text-sm font-medium">Vencedor
+            <select className="h-12 rounded-xl border bg-background px-3 text-base" value={winner} onChange={(event) => setWinner(event.target.value)}>
+              <option value={aId}>{aName}</option>
+              <option value={bId}>{bName}</option>
+            </select>
+          </label>
+          {warning ? <p className="mt-2 text-sm text-warning">{warning}</p> : null}
+          {mutation.isError ? <p className="mt-2 text-sm text-destructive">{mutation.error.message}</p> : null}
+        </div>
+        <div className="sticky bottom-0 grid grid-cols-2 gap-2 border-t bg-background p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <Button type="button" variant="outline" className="h-12" onClick={onClose}>Cancelar</Button>
+          <Button type="submit" className="h-12" disabled={mutation.isPending}>Salvar</Button>
+        </div>
+      </form>
+    </div>
   );
 }
 
-async function shareChampion(tournament: TournamentDetail) {
+async function shareChampion(tournamentName: string, categoryName: string, champion: string) {
   const canvas = document.createElement("canvas");
   canvas.width = 900;
   canvas.height = 500;
@@ -199,15 +241,15 @@ async function shareChampion(tournament: TournamentDetail) {
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.fillStyle = "#ffffff";
   context.font = "bold 54px sans-serif";
-  context.fillText(tournament.championName ?? "", 48, 230);
+  context.fillText(champion, 48, 220);
   context.font = "28px sans-serif";
-  context.fillText(tournament.name, 48, 300);
+  context.fillText(`${tournamentName} · ${categoryName}`, 48, 290);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) return;
   const file = new File([blob], "campeao.png", { type: "image/png" });
   const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
   if (nav.share && nav.canShare?.({ files: [file] })) {
-    await nav.share({ files: [file], title: `Campeão: ${tournament.championName}` });
+    await nav.share({ files: [file], title: `Campeão: ${champion}` });
     return;
   }
   const url = URL.createObjectURL(blob);
