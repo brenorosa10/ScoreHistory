@@ -17,6 +17,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<RecurringBill> RecurringBills => Set<RecurringBill>();
     public DbSet<Goal> Goals => Set<Goal>();
+    public DbSet<OpponentInvite> OpponentInvites => Set<OpponentInvite>();
+    public DbSet<Tournament> Tournaments => Set<Tournament>();
+    public DbSet<TournamentParticipant> TournamentParticipants => Set<TournamentParticipant>();
+    public DbSet<TournamentMatch> TournamentMatches => Set<TournamentMatch>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -40,6 +44,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(opponent => opponent.Class).HasMaxLength(32);
             entity.Property(opponent => opponent.Handedness).HasMaxLength(16).IsRequired();
             entity.Property(opponent => opponent.Sports).HasMaxLength(64).IsRequired();
+            entity.HasIndex(opponent => new { opponent.UserId, opponent.LinkedUserId })
+                .IsUnique()
+                .HasFilter("\"LinkedUserId\" IS NOT NULL");
         });
 
         modelBuilder.Entity<Match>(entity =>
@@ -53,6 +60,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(match => match.Sport).HasMaxLength(32).IsRequired();
             entity.Property(match => match.DistanceKm).HasPrecision(8, 2);
             entity.Property(match => match.PartnerName).HasMaxLength(120);
+            entity.Property(match => match.ConfirmationStatus).HasMaxLength(16);
+            entity.Property(match => match.ConfirmationNote).HasMaxLength(500);
+            entity.Property(match => match.TournamentName).HasMaxLength(120);
             entity.Property(match => match.SecondOpponentName).HasMaxLength(120);
             entity.HasIndex(match => new { match.UserId, match.ClientRequestId })
                 .IsUnique()
@@ -103,6 +113,46 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(service => service.Kind).HasMaxLength(32).IsRequired();
             entity.Property(service => service.Detail).HasMaxLength(256);
             entity.Property(service => service.TensionLb).HasPrecision(5, 1);
+        });
+
+        modelBuilder.Entity<OpponentInvite>(entity =>
+        {
+            entity.ToTable("opponent_invites");
+            entity.HasKey(invite => invite.Id);
+            entity.Property(invite => invite.TokenHash).HasMaxLength(64).IsRequired();
+            entity.HasIndex(invite => invite.TokenHash).IsUnique();
+        });
+
+        modelBuilder.Entity<Tournament>(entity =>
+        {
+            entity.ToTable("tournaments");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Name).HasMaxLength(120).IsRequired();
+            entity.Property(item => item.Format).HasMaxLength(16).IsRequired();
+            entity.Property(item => item.Status).HasMaxLength(16).IsRequired();
+        });
+
+        modelBuilder.Entity<TournamentParticipant>(entity =>
+        {
+            entity.ToTable("tournament_participants");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Name).HasMaxLength(120).IsRequired();
+            entity.HasOne<Tournament>()
+                .WithMany()
+                .HasForeignKey(item => item.TournamentId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TournamentMatch>(entity =>
+        {
+            entity.ToTable("tournament_matches");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.RoundLabel).HasMaxLength(32).IsRequired();
+            entity.Property(item => item.Score).HasMaxLength(64);
+            entity.HasOne<Tournament>()
+                .WithMany()
+                .HasForeignKey(item => item.TournamentId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<UserFinance>(entity =>

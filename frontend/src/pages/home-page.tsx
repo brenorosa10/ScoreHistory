@@ -13,6 +13,7 @@ import { formatShortDate } from "@/lib/format";
 import { courtApplies, sportsOrTennis } from "@/lib/player-sports";
 import { resultBadgeClass, resultLabel, resultLetter, resultStripeClass } from "@/lib/match-result";
 import { drawCount, recordSummary, WIN_RATE_HINT, winRatePercent } from "@/lib/record";
+import { pendingMatches } from "@/lib/api";
 import { dashboardSummaryQueryOptions, meQueryOptions } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +21,7 @@ export function HomePage() {
   const { data: user } = useQuery(meQueryOptions());
   const [sport, setSport] = useState<string | undefined>();
   const { data: summary, isPending } = useQuery(dashboardSummaryQueryOptions(sport));
+  const pending = useQuery({ queryKey: ["pending-matches"], queryFn: pendingMatches });
   const latest = summary?.latestMatch;
   const firstName = user?.name?.trim().split(/\s+/)[0] || "jogador";
   const matches = summary?.matches ?? 0;
@@ -42,6 +44,12 @@ export function HomePage() {
       </header>
 
       <main className="grid gap-6 px-4 pt-3">
+        {(pending.data?.length ?? 0) > 0 ? (
+          <Link to="/historico" className="rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+            <span className="font-semibold">Confirmações pendentes</span>
+            <span className="mt-1 block text-muted-foreground">{pending.data?.length} partida(s) aguardando a sua confirmação.</span>
+          </Link>
+        ) : null}
         <SportFilter sports={sportsOrTennis(user?.sports)} value={sport} onChange={setSport} />
         {isPending ? (
           <HomeLoading />

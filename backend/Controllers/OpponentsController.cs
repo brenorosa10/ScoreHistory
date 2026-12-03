@@ -52,7 +52,8 @@ public sealed class OpponentsController(AppDbContext db) : ControllerBase
         int Losses,
         int Draws,
         IReadOnlyList<string> Sports,
-        IReadOnlyList<SportStat> SportStats);
+        IReadOnlyList<SportStat> SportStats,
+        bool Linked);
 
     [HttpGet]
     public async Task<ActionResult<PagedResult<OpponentResponse>>> List(
@@ -105,6 +106,7 @@ public sealed class OpponentsController(AppDbContext db) : ControllerBase
                 opponent.Weaknesses,
                 opponent.Notes,
                 opponent.Sports,
+                opponent.LinkedUserId,
                 Played = db.Matches.Count(match => match.OpponentId == opponent.Id && match.UserId == userIdValue && (sportFilter == null || match.Sport == sportFilter)),
                 Wins = db.Matches.Count(match => match.OpponentId == opponent.Id && match.UserId == userIdValue && match.Won == true && (sportFilter == null || match.Sport == sportFilter)),
                 Losses = db.Matches.Count(match => match.OpponentId == opponent.Id && match.UserId == userIdValue && match.Won == false && (sportFilter == null || match.Sport == sportFilter)),
@@ -124,7 +126,8 @@ public sealed class OpponentsController(AppDbContext db) : ControllerBase
             opponent.Losses,
             opponent.Draws,
             Sports.Parse(opponent.Sports),
-            [])).ToList();
+            [],
+            opponent.LinkedUserId != null)).ToList();
 
         return Ok(new PagedResult<OpponentResponse>(opponents, resolvedPage, resolvedPageSize, totalCount));
     }
@@ -370,7 +373,74 @@ public sealed class OpponentsController(AppDbContext db) : ControllerBase
             losses,
             draws,
             Sports.Parse(opponent.Sports),
-            sportStats ?? []);
+            sportStats ?? [],
+            opponent.LinkedUserId != null);
+
+    public sealed record InviteLinkResponse(string Token, string Path, DateTime ExpiresAt);
+
+    [HttpPost("{id:guid}/invite")]
+    public async Task<ActionResult<InviteLinkResponse>> Invite(Guid id, CancellationToken cancellationToken)
+    {
+        var userId = CurrentUser.GetId(User);
+        if (userId is null)
+        {
+            return Unauthorized();
+        }
+
+        var opponent = await db.Opponents.FirstOrDefaultAsync(item => item.Id == id && item.UserId == userId, cancellationToken);
+        if (opponent is null)
+        {
+            return NotFound(new { message = "Adversário não encontrado." });
+        }
+
+        var open = await db.OpponentInvites
+            .Where(item => item.OpponentId == opponent.Id && item.RevokedAtUtc == null)
+            .ToListAsync(cancellationToken);
+        foreach (var item in open)
+        {
+            item.RevokedAtUtc = DateTime.UtcNow;
+        }
+
+        var token = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+        var invite = new OpponentInvite
+        {
+            OpponentId = opponent.Id,
+            InviterUserId = userId.Value,
+            TokenHash = InvitesController.Hash(token),
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(7)
+        };
+        db.OpponentInvites.Add(invite);
+        await db.SaveChangesAsync(cancellationToken);
+        return Ok(new InviteLinkResponse(token, $"/convite/{token}", invite.ExpiresAtUtc));
+    }
+
+    [HttpPost("{id:guid}/unlink")]
+    public async Task<IActionResult> Unlink(Guid id, CancellationToken cancellationToken)
+    {
+        var userId = CurrentUser.GetId(User);
+        if (userId is null)
+        {
+            return Unauthorized();
+        }
+
+        var opponent = await db.Opponents.FirstOrDefaultAsync(item => item.Id == id && item.UserId == userId, cancellationToken);
+        if (opponent?.LinkedUserId is not Guid linked)
+        {
+            return NotFound(new { message = "Adversário não encontrado." });
+        }
+
+        var back = await db.Opponents.FirstOrDefaultAsync(
+            item => item.UserId == linked && item.LinkedUserId == userId,
+            cancellationToken);
+        opponent.LinkedUserId = null;
+        if (back is not null)
+        {
+            back.LinkedUserId = null;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return NoContent();
+    }
 
     private static string NormalizeName(string? name)
     {

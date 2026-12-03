@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useRef } from "react";
 import { useForm } from "react-hook-form";
 import { AuthShell } from "@/components/auth-shell";
@@ -17,6 +17,7 @@ type LoginFormValues = {
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const { voltar } = useSearch({ from: "/login" });
   const queryClient = useQueryClient();
   const formRef = useRef<HTMLFormElement>(null);
   const {
@@ -34,6 +35,10 @@ export function LoginPage() {
     mutationFn: ({ email, password }: LoginFormValues) => loginAndLoadUser(email, password),
     onSuccess: async (user) => {
       queryClient.setQueryData(meQueryKey, user);
+      if (voltar) {
+        window.location.assign(voltar);
+        return;
+      }
       await navigate({ to: "/", replace: true });
     },
   });
@@ -46,7 +51,7 @@ export function LoginPage() {
       footer={
         <>
           Não tem conta?{" "}
-          <Link to="/cadastro" className="font-medium text-foreground underline-offset-4 hover:underline">
+          <Link to="/cadastro" search={{ voltar }} className="font-medium text-foreground underline-offset-4 hover:underline">
             Criar conta
           </Link>
         </>

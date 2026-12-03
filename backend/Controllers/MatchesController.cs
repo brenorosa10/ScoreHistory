@@ -73,7 +73,12 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         int? DurationMinutes,
         decimal? DistanceKm,
         int? Calories,
-        int? AvgHeartRate);
+        int? AvgHeartRate,
+        string? ConfirmationStatus,
+        string? ConfirmationNote,
+        Guid? LinkedMatchId,
+        string? TournamentName,
+        bool CanConfirm);
 
     public sealed record RestoreMatchesRequest(IReadOnlyList<MatchResponse> Matches);
 
@@ -239,6 +244,7 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
             return Ok(ToResponse(raced));
         }
 
+        await MatchLinks.MirrorNewMatchAsync(db, match, confirmed: false, cancellationToken);
         var created = await MatchQuery().FirstAsync(item => item.Id == match.Id, cancellationToken);
         return Created($"/api/matches/{match.Id}", ToResponse(created));
     }
@@ -302,6 +308,7 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         match.AvgHeartRate = request.AvgHeartRate;
 
         await db.SaveChangesAsync(cancellationToken);
+        await MatchLinks.ResetAfterEditAsync(db, match, cancellationToken);
         var updated = await MatchQuery().FirstAsync(item => item.Id == match.Id, cancellationToken);
         return Ok(ToResponse(updated));
     }
@@ -323,6 +330,7 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
             return NotFound(new { message = "Partida não encontrada." });
         }
 
+        await MatchLinks.UnlinkOnDeleteAsync(db, match, cancellationToken);
         db.Matches.Remove(match);
         await db.SaveChangesAsync(cancellationToken);
         return NoContent();
@@ -541,7 +549,72 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         return (player.Id, player.Name, null);
     }
 
-    private static MatchResponse ToResponse(Match match) =>
+    [HttpGet("pending")]
+    public async Task<ActionResult<IReadOnlyList<MatchResponse>>> Pending(CancellationToken cancellationToken)
+    {
+        var userId = CurrentUser.GetId(User);
+        if (userId is null)
+        {
+            return Unauthorized();
+        }
+
+        var rows = await MatchQuery()
+            .Where(item => item.UserId == userId && item.AwaitingUserId == userId && item.ConfirmationStatus == MatchLinks.Pending)
+            .OrderByDescending(item => item.PlayedAt)
+            .Take(20)
+            .ToListAsync(cancellationToken);
+        return Ok(rows.Select(ToResponse).ToList());
+    }
+
+    public sealed record ContestRequest(string? Note);
+
+    [HttpPost("{id:guid}/confirm")]
+    public Task<IActionResult> Confirm(Guid id, CancellationToken cancellationToken) =>
+        ResolveConfirmation(id, MatchLinks.Confirmed, null, cancellationToken);
+
+    [HttpPost("{id:guid}/contest")]
+    public Task<IActionResult> Contest(Guid id, [FromBody] ContestRequest request, CancellationToken cancellationToken) =>
+        ResolveConfirmation(id, MatchLinks.Contested, request.Note, cancellationToken);
+
+    private async Task<IActionResult> ResolveConfirmation(Guid id, string status, string? note, CancellationToken cancellationToken)
+    {
+        var userId = CurrentUser.GetId(User);
+        if (userId is null)
+        {
+            return Unauthorized();
+        }
+
+        var match = await db.Matches.FirstOrDefaultAsync(item => item.Id == id && item.UserId == userId, cancellationToken);
+        if (match is null)
+        {
+            return NotFound(new { message = "Partida não encontrada." });
+        }
+
+        if (match.AwaitingUserId != userId)
+        {
+            return BadRequest(new { message = "Essa partida não está aguardando a sua confirmação." });
+        }
+
+        match.ConfirmationStatus = status;
+        match.ConfirmationNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        match.AwaitingUserId = null;
+        if (match.LinkedMatchId is Guid linkedId)
+        {
+            var other = await db.Matches.FirstOrDefaultAsync(item => item.Id == linkedId, cancellationToken);
+            if (other is not null)
+            {
+                other.ConfirmationStatus = status;
+                other.ConfirmationNote = match.ConfirmationNote;
+                other.AwaitingUserId = null;
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        var updated = await MatchQuery().FirstAsync(item => item.Id == match.Id, cancellationToken);
+        return Ok(ToResponse(updated));
+    }
+
+    private MatchResponse ToResponse(Match match) =>
         new(
             match.Id,
             match.OpponentId,
@@ -569,7 +642,12 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
             match.DurationMinutes,
             match.DistanceKm,
             match.Calories,
-            match.AvgHeartRate);
+            match.AvgHeartRate,
+            match.ConfirmationStatus,
+            match.ConfirmationNote,
+            match.LinkedMatchId,
+            match.TournamentName,
+            match.AwaitingUserId == CurrentUser.GetId(User));
 
     private static string? TrimToNull(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

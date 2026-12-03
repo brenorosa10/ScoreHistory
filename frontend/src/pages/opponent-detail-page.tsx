@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { Pencil, Trophy } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -12,7 +12,7 @@ import { SportBadges } from "@/components/sport-badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadingHint } from "@/components/ui/spinner";
-import { DEFAULT_PAGE_SIZE, isNotFoundError, type MatchRecord } from "@/lib/api";
+import { createOpponentInvite, DEFAULT_PAGE_SIZE, isNotFoundError, unlinkOpponent, type MatchRecord } from "@/lib/api";
 import { formatMonth, opponentMeta, toInitials } from "@/lib/format";
 import { ColoredScore } from "@/components/colored-score";
 import { drawCount, h2hScore, recordSummary } from "@/lib/record";
@@ -43,6 +43,16 @@ export function OpponentDetailPage() {
   const grouped = useMemo(() => groupByMonth(matches), [matches]);
   const [revealedMatchId, setRevealedMatchId] = useState<string | null>(null);
   const [matchToDelete, setMatchToDelete] = useState<MatchRecord | null>(null);
+  const [invitePath, setInvitePath] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const invite = useMutation({
+    mutationFn: () => createOpponentInvite(opponentId),
+    onSuccess: (result) => setInvitePath(`${window.location.origin}${result.path}`),
+  });
+  const unlink = useMutation({
+    mutationFn: () => unlinkOpponent(opponentId),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["opponents", opponentId] }),
+  });
 
   useEffect(() => {
     const totalPages = matchesPage?.totalPages ?? 0;
@@ -125,6 +135,20 @@ export function OpponentDetailPage() {
               {played > 0 ? h2hScore(wins, losses, draws) : "0-0"}
             </p>
           </div>
+          <div className="flex flex-wrap gap-2">
+            {opponent.linked ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">vinculado</span> : null}
+            <Button type="button" size="sm" variant="outline" onClick={() => invite.mutate()}>Convidar</Button>
+            {opponent.linked ? <Button type="button" size="sm" variant="outline" onClick={() => unlink.mutate()}>Desvincular</Button> : null}
+          </div>
+          {invitePath ? (
+            <div className="grid gap-2 rounded-xl bg-muted p-3 text-sm">
+              <p className="break-all">{invitePath}</p>
+              <div className="flex gap-2">
+                <Button type="button" size="sm" onClick={() => void navigator.clipboard.writeText(invitePath)}>Copiar</Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => void navigator.share?.({ title: "Convite ScoreHistory", url: invitePath })}>Compartilhar</Button>
+              </div>
+            </div>
+          ) : null}
           <p className="text-xs text-muted-foreground">
             {played === 0
               ? "Nenhum confronto registrado"

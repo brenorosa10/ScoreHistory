@@ -171,6 +171,9 @@ export function SwipeableMatchRow({
                 {hideOpponentName ? formatShortDate(match.playedAt) : match.opponentName}
               </p>
               {match.sport ? <SportBadge sport={match.sport} /> : null}
+              {match.confirmationStatus === "pending" ? <span className="text-[0.65rem] font-semibold text-warning">pendente</span> : null}
+              {match.confirmationStatus === "confirmed" ? <span className="text-[0.65rem] font-semibold text-success">confirmada</span> : null}
+              {match.confirmationStatus === "contested" ? <span className="text-[0.65rem] font-semibold text-destructive">contestada</span> : null}
             </div>
             <p className="truncate text-xs text-muted-foreground">
               {hideOpponentName

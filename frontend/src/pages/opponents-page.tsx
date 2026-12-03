@@ -167,6 +167,7 @@ export function OpponentsPage() {
                       <div className="flex min-w-0 items-start gap-2">
                         <p className="min-w-0 flex-1 font-medium leading-snug break-words line-clamp-2">
                           {opponent.name}
+                          {opponent.linked ? <span className="ml-1 align-middle text-[0.65rem] font-semibold text-primary">vinculado</span> : null}
                         </p>
                         <div className="flex shrink-0 items-center gap-1 pt-0.5">
                           <H2HBadge played={played} wins={wins} losses={losses} draws={draws} />

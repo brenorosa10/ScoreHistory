@@ -21,6 +21,12 @@ public sealed class Match
     public decimal? DistanceKm { get; set; }
     public int? Calories { get; set; }
     public int? AvgHeartRate { get; set; }
+    public Guid? LinkedMatchId { get; set; }
+    public string? ConfirmationStatus { get; set; }
+    public string? ConfirmationNote { get; set; }
+    public Guid? AwaitingUserId { get; set; }
+    public Guid? TournamentId { get; set; }
+    public string? TournamentName { get; set; }
     public string? Notes { get; set; }
     public string? Strengths { get; set; }
     public string? Weaknesses { get; set; }

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { ChevronRight, Pencil } from "lucide-react";
 import { useState } from "react";
@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/page-header";
 import { ResourceMissing } from "@/components/resource-missing";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { isNotFoundError } from "@/lib/api";
+import { confirmMatch, contestMatch, isNotFoundError } from "@/lib/api";
 import { SportBadge } from "@/components/sport-badge";
 import { formatDuration, formatFullDate, formatKilometers, opponentMeta } from "@/lib/format";
 import { courtApplies, isDoublesSport } from "@/lib/player-sports";
@@ -25,6 +25,22 @@ export function MatchDetailPage() {
     dashboardHeadToHeadByOpponentQueryOptions(match?.opponentId ?? "", match?.sport),
   );
   const [opponentOpen, setOpponentOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const queryClient = useQueryClient();
+  const confirm = useMutation({
+    mutationFn: () => confirmMatch(matchId),
+    onSuccess: (next) => {
+      queryClient.setQueryData(matchQueryOptions(matchId).queryKey, next);
+      void queryClient.invalidateQueries({ queryKey: ["pending-matches"] });
+    },
+  });
+  const contest = useMutation({
+    mutationFn: () => contestMatch(matchId, note),
+    onSuccess: (next) => {
+      queryClient.setQueryData(matchQueryOptions(matchId).queryKey, next);
+      void queryClient.invalidateQueries({ queryKey: ["pending-matches"] });
+    },
+  });
 
   if (isPending) {
     return (
@@ -123,6 +139,20 @@ export function MatchDetailPage() {
 
         <section className="rounded-2xl border bg-card p-4 shadow-xs">
           <ColoredScore score={match.score} className="text-3xl leading-none font-bold" />
+          {match.tournamentName ? <p className="mt-2 text-xs text-muted-foreground">Torneio: {match.tournamentName}</p> : null}
+          {match.confirmationStatus ? (
+            <p className="mt-2 text-xs font-medium">
+              {match.confirmationStatus === "pending" ? "Pendente de confirmação" : match.confirmationStatus === "confirmed" ? "Confirmada" : "Contestada"}
+              {match.confirmationNote ? ` · ${match.confirmationNote}` : ""}
+            </p>
+          ) : null}
+          {match.canConfirm ? (
+            <div className="mt-3 grid gap-2">
+              <Button type="button" size="sm" onClick={() => confirm.mutate()} disabled={confirm.isPending}>Confirmar</Button>
+              <input className="h-9 rounded-md border px-2 text-sm" placeholder="Nota da contestação (opcional)" value={note} onChange={(event) => setNote(event.target.value)} />
+              <Button type="button" size="sm" variant="outline" onClick={() => contest.mutate()} disabled={contest.isPending}>Contestar</Button>
+            </div>
+          ) : null}
         </section>
 
         {match.durationMinutes != null || match.distanceKm != null || match.calories != null || match.avgHeartRate != null ? (

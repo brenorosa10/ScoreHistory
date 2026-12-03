@@ -330,6 +330,76 @@ static async Task EnsureSchemaAsync(IServiceProvider services)
             );
             CREATE INDEX IF NOT EXISTS "IX_recurring_bills_UserId" ON recurring_bills ("UserId");
 
+            ALTER TABLE opponents ADD COLUMN IF NOT EXISTS "LinkedUserId" uuid;
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_opponents_User_LinkedUser"
+                ON opponents ("UserId", "LinkedUserId") WHERE "LinkedUserId" IS NOT NULL;
+
+            ALTER TABLE matches ADD COLUMN IF NOT EXISTS "LinkedMatchId" uuid;
+            ALTER TABLE matches ADD COLUMN IF NOT EXISTS "ConfirmationStatus" character varying(16);
+            ALTER TABLE matches ADD COLUMN IF NOT EXISTS "ConfirmationNote" character varying(500);
+            ALTER TABLE matches ADD COLUMN IF NOT EXISTS "AwaitingUserId" uuid;
+            ALTER TABLE matches ADD COLUMN IF NOT EXISTS "TournamentId" uuid;
+            ALTER TABLE matches ADD COLUMN IF NOT EXISTS "TournamentName" character varying(120);
+
+            CREATE TABLE IF NOT EXISTS opponent_invites (
+                "Id" uuid NOT NULL,
+                "OpponentId" uuid NOT NULL,
+                "InviterUserId" uuid NOT NULL,
+                "TokenHash" character varying(64) NOT NULL,
+                "ExpiresAtUtc" timestamp with time zone NOT NULL,
+                "RevokedAtUtc" timestamp with time zone,
+                "CreatedAtUtc" timestamp with time zone NOT NULL,
+                CONSTRAINT "PK_opponent_invites" PRIMARY KEY ("Id")
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_opponent_invites_TokenHash" ON opponent_invites ("TokenHash");
+
+            CREATE TABLE IF NOT EXISTS tournaments (
+                "Id" uuid NOT NULL,
+                "OwnerUserId" uuid NOT NULL,
+                "Name" character varying(120) NOT NULL,
+                "Sport" character varying(32),
+                "Surface" character varying(32),
+                "StartsOn" date,
+                "EndsOn" date,
+                "Format" character varying(16) NOT NULL,
+                "BestOf" integer,
+                "Status" character varying(16) NOT NULL,
+                "ChampionName" character varying(120),
+                "CreatedAtUtc" timestamp with time zone NOT NULL,
+                CONSTRAINT "PK_tournaments" PRIMARY KEY ("Id")
+            );
+            CREATE INDEX IF NOT EXISTS "IX_tournaments_OwnerUserId" ON tournaments ("OwnerUserId");
+
+            CREATE TABLE IF NOT EXISTS tournament_participants (
+                "Id" uuid NOT NULL,
+                "TournamentId" uuid NOT NULL,
+                "Name" character varying(120) NOT NULL,
+                "OpponentId" uuid,
+                "LinkedUserId" uuid,
+                "IsOwner" boolean NOT NULL,
+                "Seed" integer NOT NULL,
+                CONSTRAINT "PK_tournament_participants" PRIMARY KEY ("Id"),
+                CONSTRAINT "FK_tournament_participants_tournaments" FOREIGN KEY ("TournamentId") REFERENCES tournaments ("Id") ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS "IX_tournament_participants_TournamentId" ON tournament_participants ("TournamentId");
+
+            CREATE TABLE IF NOT EXISTS tournament_matches (
+                "Id" uuid NOT NULL,
+                "TournamentId" uuid NOT NULL,
+                "Round" integer NOT NULL,
+                "Slot" integer NOT NULL,
+                "RoundLabel" character varying(32) NOT NULL,
+                "ParticipantAId" uuid,
+                "ParticipantBId" uuid,
+                "WinnerParticipantId" uuid,
+                "Score" character varying(64),
+                "Bye" boolean NOT NULL,
+                "HistoryMatchId" uuid,
+                CONSTRAINT "PK_tournament_matches" PRIMARY KEY ("Id"),
+                CONSTRAINT "FK_tournament_matches_tournaments" FOREIGN KEY ("TournamentId") REFERENCES tournaments ("Id") ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS "IX_tournament_matches_TournamentId" ON tournament_matches ("TournamentId");
+
             INSERT INTO ball_cans ("Id", "UserId", "Name", "CanPrice", "LastOpenedAt", "SortOrder")
             SELECT gen_random_uuid(), finance."UserId", finance."BallName", finance."BallCanPrice", finance."LastBallCanOpenedAt", 0
             FROM user_finance finance

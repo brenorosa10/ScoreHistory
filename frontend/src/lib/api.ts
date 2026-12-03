@@ -131,6 +131,7 @@ export type Opponent = {
   draws?: number;
   sports?: string[];
   sportStats?: SportStat[];
+  linked?: boolean;
 };
 
 export type SportStat = {
@@ -180,6 +181,11 @@ export type MatchRecord = {
   distanceKm?: number | null;
   calories?: number | null;
   avgHeartRate?: number | null;
+  confirmationStatus?: "pending" | "confirmed" | "contested" | null;
+  confirmationNote?: string | null;
+  linkedMatchId?: string | null;
+  tournamentName?: string | null;
+  canConfirm?: boolean;
 };
 
 export type MatchPayload = {
@@ -1007,4 +1013,135 @@ export async function payRecurringBill(id: string, year: number, month: number):
     body: JSON.stringify({ year, month }),
   });
   return parseJson(response, "Não foi possível marcar como pago.");
+}
+
+export async function createOpponentInvite(opponentId: string): Promise<{ token: string; path: string; expiresAt: string }> {
+  const response = await fetch(`${API_URL}/api/opponents/${opponentId}/invite`, { method: "POST", headers: authHeaders() });
+  return parseJson(response, "Não foi possível gerar o convite.");
+}
+
+export async function unlinkOpponent(opponentId: string): Promise<void> {
+  const response = await fetch(`${API_URL}/api/opponents/${opponentId}/unlink`, { method: "POST", headers: authHeaders() });
+  if (!response.ok) throw new ApiError(await readError(response, "Não foi possível desvincular."), response.status);
+}
+
+export async function getInvite(token: string): Promise<{ inviterName: string; opponentName: string; expiresAt: string; status: string }> {
+  const response = await fetch(`${API_URL}/api/invites/${token}`, { headers: authHeaders() });
+  return parseJson(response, "Convite inválido ou expirado.");
+}
+
+export async function acceptInvite(token: string, importMatches: boolean): Promise<void> {
+  const response = await fetch(`${API_URL}/api/invites/${token}/accept`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ importMatches }),
+  });
+  if (!response.ok) throw new ApiError(await readError(response, "Não foi possível aceitar o convite."), response.status);
+}
+
+export async function declineInvite(token: string): Promise<void> {
+  const response = await fetch(`${API_URL}/api/invites/${token}/decline`, { method: "POST", headers: authHeaders() });
+  if (!response.ok) throw new ApiError(await readError(response, "Não foi possível recusar o convite."), response.status);
+}
+
+export async function confirmMatch(id: string): Promise<MatchRecord> {
+  const response = await fetch(`${API_URL}/api/matches/${id}/confirm`, { method: "POST", headers: authHeaders() });
+  return parseJson(response, "Não foi possível confirmar a partida.");
+}
+
+export async function contestMatch(id: string, note: string): Promise<MatchRecord> {
+  const response = await fetch(`${API_URL}/api/matches/${id}/contest`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ note }),
+  });
+  return parseJson(response, "Não foi possível contestar a partida.");
+}
+
+export async function pendingMatches(): Promise<MatchRecord[]> {
+  const response = await fetch(`${API_URL}/api/matches/pending`, { headers: authHeaders() });
+  return parseJson(response, "Não foi possível carregar as confirmações.");
+}
+
+export type TournamentSummary = {
+  id: string;
+  name: string;
+  sport?: string | null;
+  surface?: string | null;
+  status: string;
+  format: string;
+  championName?: string | null;
+  role: "owner" | "participant";
+};
+
+export type TournamentDetail = {
+  id: string;
+  name: string;
+  sport?: string | null;
+  surface?: string | null;
+  startsOn?: string | null;
+  endsOn?: string | null;
+  format: string;
+  bestOf?: number | null;
+  status: string;
+  championName?: string | null;
+  isOwner: boolean;
+  participants: { id: string; name: string; seed: number; isOwner: boolean; linked: boolean }[];
+  matches: {
+    id: string;
+    round: number;
+    slot: number;
+    roundLabel: string;
+    participantAId?: string | null;
+    participantBId?: string | null;
+    winnerParticipantId?: string | null;
+    score?: string | null;
+    bye: boolean;
+    canEdit: boolean;
+  }[];
+  standings?: { id: string; name: string; played: number; wins: number; losses: number; sets: string; games: string; points: number }[] | null;
+};
+
+export async function listTournaments(): Promise<TournamentSummary[]> {
+  const response = await fetch(`${API_URL}/api/tournaments`, { headers: authHeaders() });
+  return parseJson(response, "Não foi possível carregar os torneios.");
+}
+
+export async function getTournament(id: string): Promise<TournamentDetail> {
+  const response = await fetch(`${API_URL}/api/tournaments/${id}`, { headers: authHeaders() });
+  return parseJson(response, "Não foi possível carregar o torneio.");
+}
+
+export async function createTournament(payload: {
+  name: string;
+  sport?: string;
+  surface?: string;
+  startsOn?: string | null;
+  endsOn?: string | null;
+  format: "single" | "robin";
+  bestOf?: number | null;
+  opponentIds: string[];
+  includeSelf: boolean;
+  shuffle: boolean;
+}): Promise<TournamentDetail> {
+  const response = await fetch(`${API_URL}/api/tournaments`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return parseJson(response, "Não foi possível criar o torneio.");
+}
+
+export async function deleteTournament(id: string): Promise<void> {
+  const response = await fetch(`${API_URL}/api/tournaments/${id}`, { method: "DELETE", headers: authHeaders() });
+  if (!response.ok) throw new ApiError(await readError(response, "Não foi possível excluir o torneio."), response.status);
+}
+
+export async function saveTournamentResult(id: string, matchId: string, score: string, winnerParticipantId: string): Promise<TournamentDetail> {
+  const response = await fetch(`${API_URL}/api/tournaments/${id}/matches/${matchId}/result`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ score, winnerParticipantId }),
+  });
+  return parseJson(response, "Não foi possível salvar o resultado.");
 }
