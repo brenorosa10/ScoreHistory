@@ -66,6 +66,8 @@ public sealed class TournamentsController(AppDbContext db) : ControllerBase
             item.Surface,
             item.Status,
             item.Format,
+            item.StartsOn,
+            item.EndsOn,
             item.ChampionName,
             role = item.OwnerUserId == userId ? "owner" : "participant"
         }));

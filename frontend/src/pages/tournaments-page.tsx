@@ -3,12 +3,13 @@ import { Link } from "@tanstack/react-router";
 import { Plus, Trophy } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { listTournaments } from "@/lib/api";
+import { listTournaments, type TournamentSummary } from "@/lib/api";
 
 export function TournamentsPage() {
   const online = typeof navigator === "undefined" ? true : navigator.onLine;
   const tournaments = useQuery({ queryKey: ["tournaments"], queryFn: listTournaments, enabled: online });
   const rows = tournaments.data ?? [];
+  const empty = rows.length === 0 && online && !tournaments.isPending;
 
   return (
     <>
@@ -23,15 +24,20 @@ export function TournamentsPage() {
           </Button>
         }
       />
-      <main className="grid gap-3 px-4 pt-4">
+      <main className="grid gap-5 px-4 pt-4 pb-8">
         {!online ? (
           <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">
             Torneios precisam de internet. Conecte-se para ver a chave e os resultados.
           </p>
         ) : null}
         {online && tournaments.isPending ? <p className="text-sm text-muted-foreground">Carregando…</p> : null}
-        {rows.filter((item) => item.role === "owner").length === 0 && rows.filter((item) => item.role === "participant").length === 0 && online && !tournaments.isPending ? (
-          <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">Nenhum torneio ainda.</p>
+        {empty ? (
+          <div className="grid justify-items-center gap-2 rounded-2xl border border-dashed bg-card px-6 py-10 text-center">
+            <Trophy className="size-8 text-primary" />
+            <p className="font-semibold">Nenhum torneio ainda</p>
+            <p className="text-sm text-muted-foreground">Crie uma etapa ou importe a planilha do clube.</p>
+            <Button asChild className="mt-2"><Link to="/torneios/novo">Novo torneio</Link></Button>
+          </div>
         ) : null}
         <Group title="Meus torneios" rows={rows.filter((item) => item.role === "owner")} />
         <Group title="Participando" rows={rows.filter((item) => item.role === "participant")} />
@@ -40,23 +46,31 @@ export function TournamentsPage() {
   );
 }
 
-function Group({ title, rows }: { title: string; rows: { id: string; name: string; status: string; championName?: string | null; sport?: string | null }[] }) {
+function Group({ title, rows }: { title: string; rows: TournamentSummary[] }) {
   if (rows.length === 0) return null;
   return (
     <section className="grid gap-2">
-      <h2 className="text-sm font-semibold">{title}</h2>
+      <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h2>
       {rows.map((item) => (
-        <Link key={item.id} to="/torneios/$tournamentId" params={{ tournamentId: item.id }} className="flex items-center gap-3 rounded-2xl border bg-card p-3 shadow-xs">
-          <Trophy className="size-5 text-primary" />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate font-medium">{item.name}</span>
-            <span className="text-xs text-muted-foreground">{item.sport ?? "Esporte livre"}{item.championName ? ` · Campeão: ${item.championName}` : ""}</span>
-          </span>
-          <span className={item.status === "finished" ? "rounded-full bg-success/15 px-2 py-0.5 text-xs font-medium text-success" : "rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning"}>
-            {item.status === "finished" ? "Finalizado" : "Em andamento"}
-          </span>
+        <Link key={item.id} to="/torneios/$tournamentId" params={{ tournamentId: item.id }} className="grid gap-2 rounded-2xl border bg-card p-4 shadow-xs">
+          <div className="flex items-start gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary"><Trophy className="size-5" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-semibold break-words">{item.name}</span>
+              <span className="text-xs text-muted-foreground">{item.sport ?? "Esporte livre"}{item.startsOn ? ` · ${formatDay(item.startsOn)}` : ""}</span>
+            </span>
+            <span className={item.status === "finished" ? "shrink-0 rounded-full bg-success/15 px-2 py-0.5 text-xs font-semibold text-success" : "shrink-0 rounded-full bg-warning/20 px-2 py-0.5 text-xs font-semibold text-warning-foreground"}>
+              {item.status === "finished" ? "Finalizado" : "Em andamento"}
+            </span>
+          </div>
+          {item.championName ? <p className="text-sm text-muted-foreground">Campeão: <span className="font-medium text-foreground">{item.championName}</span></p> : null}
         </Link>
       ))}
     </section>
   );
+}
+
+function formatDay(value: string) {
+  const [year, month, day] = value.slice(0, 10).split("-");
+  return day && month && year ? `${day}/${month}/${year}` : value;
 }
