@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { Trophy } from "lucide-react";
+import { Medal, Trophy } from "lucide-react";
 import { useState } from "react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -19,16 +19,29 @@ export function ChampionsPage() {
   return (
     <>
       <PageHeader title="Quadro de campeões" back />
-      <main className="grid gap-3 px-4 pt-4">
-        <h2 className="text-lg font-bold">{data?.name}</h2>
-        {(data?.categories ?? []).map((category) => (
-          <article key={category.id} className="rounded-2xl border bg-card p-4">
-            <p className="text-xs font-medium text-muted-foreground uppercase">{category.name}</p>
-            <p className="mt-1 flex items-center gap-2 text-xl font-bold"><Trophy className="size-5 text-primary" /> {category.championName ?? "A definir"}</p>
-          </article>
-        ))}
-        {data?.isOwner ? <Button type="button" variant="outline" onClick={() => toggle.mutate()}>{token ? "Desligar link público" : "Link público"}</Button> : null}
-        {token ? <p className="break-all text-sm">{`${window.location.origin}/publico/${token}`}</p> : null}
+      <main className="grid gap-3 px-4 pt-4 pb-8">
+        <header className="rounded-2xl bg-primary p-4 text-primary-foreground">
+          <p className="text-xs font-semibold tracking-wide uppercase opacity-80">Etapa</p>
+          <h2 className="text-2xl font-bold break-words">{data?.name ?? "Carregando…"}</h2>
+        </header>
+        {(data?.categories ?? []).length === 0 ? <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">Nenhuma categoria neste torneio.</p> : null}
+        {(data?.categories ?? []).map((category) => {
+          const final = category.matches.find((item) => /final/i.test(item.roundLabel) && !/semi/i.test(item.roundLabel));
+          const names = new Map(category.participants.map((item) => [item.id, item.name]));
+          const finalistId = final?.winnerParticipantId === final?.participantAId ? final?.participantBId : final?.winnerParticipantId === final?.participantBId ? final?.participantAId : null;
+          const semis = category.matches.filter((item) => /semi/i.test(item.roundLabel));
+          const semiNames = semis.flatMap((item) => [item.participantAId, item.participantBId]).map((id) => (id ? names.get(id) : null)).filter((name): name is string => !!name && name !== category.championName && name !== (finalistId ? names.get(finalistId) : null));
+          return (
+            <article key={category.id} className="grid gap-2 rounded-2xl border bg-card p-4">
+              <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{category.name}</p>
+              <p className="flex items-center gap-2 text-xl font-bold break-words"><Trophy className="size-5 shrink-0 text-primary" /> {category.championName ?? "A definir"}</p>
+              {finalistId ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><Medal className="size-4 shrink-0" /> Finalista: {names.get(finalistId)}</p> : null}
+              {semiNames.length > 0 ? <p className="text-xs text-muted-foreground">Semifinal: {semiNames.join(" · ")}</p> : null}
+            </article>
+          );
+        })}
+        {data?.isOwner ? <Button type="button" variant="outline" onClick={() => toggle.mutate()}>{token ? "Desligar link público" : "Gerar link público"}</Button> : null}
+        {token ? <p className="rounded-xl bg-muted p-3 text-sm break-all">{`${window.location.origin}/publico/${token}`}</p> : null}
         {data ? <Button type="button" onClick={() => void shareBoard(data.name, data.categories.map((item) => `${item.name}: ${item.championName ?? "—"}`))}>Compartilhar quadro</Button> : null}
       </main>
     </>

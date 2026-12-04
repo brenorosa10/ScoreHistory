@@ -1070,6 +1070,8 @@ export type TournamentSummary = {
   surface?: string | null;
   status: string;
   format: string;
+  startsOn?: string | null;
+  endsOn?: string | null;
   championName?: string | null;
   role: "owner" | "participant";
 };
@@ -1208,7 +1210,7 @@ export async function updateTournament(id: string, payload: { name: string; spor
   if (!response.ok) throw new ApiError(await readError(response, "Não foi possível salvar o torneio."), response.status);
 }
 
-export async function addTournamentCategory(id: string, payload: { name: string; format: "single" | "robin"; bestOf?: number | null }): Promise<void> {
+export async function addTournamentCategory(id: string, payload: { name: string; format: "single" | "robin" | "groups"; bestOf?: number | null }): Promise<void> {
   const response = await fetch(`${API_URL}/api/tournaments/${id}/categories`, { method: "POST", headers: authHeaders(), body: JSON.stringify(payload) });
   if (!response.ok) throw new ApiError(await readError(response, "Não foi possível criar a categoria."), response.status);
 }

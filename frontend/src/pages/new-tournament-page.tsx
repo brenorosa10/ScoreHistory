@@ -80,9 +80,19 @@ export function NewTournamentPage() {
             }}
           />
           {preview ? (
-            <div className="grid gap-1 text-sm">
-              <p>{preview.categories} categorias · {preview.players} pessoas · {preview.matches} jogos · {preview.withdrawals} W.O.</p>
-              {preview.warnings.map((warning) => <p key={warning} className="text-warning">{warning}</p>)}
+            <div className="grid gap-2 text-sm">
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  ["Categorias", preview.categories],
+                  ["Pessoas", preview.players],
+                  ["Jogos", preview.matches],
+                  ["W.O.", preview.withdrawals],
+                ].map(([label, value]) => (
+                  <p key={String(label)} className="rounded-xl bg-muted px-3 py-2"><span className="block text-xs text-muted-foreground">{label}</span><span className="text-lg font-semibold tabular-nums">{value}</span></p>
+                ))}
+              </div>
+              {preview.names?.length ? <p className="text-xs text-muted-foreground">{preview.names.join(" · ")}</p> : null}
+              {preview.warnings.map((warning) => <p key={warning} className="rounded-xl bg-warning/15 px-3 py-2 text-warning-foreground">{warning}</p>)}
               <Button type="button" onClick={() => imported.mutate()} disabled={imported.isPending || !file}>Confirmar</Button>
             </div>
           ) : null}

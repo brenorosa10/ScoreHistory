@@ -110,6 +110,7 @@ function CategoryEditor({
       <select className="h-10 rounded-md border bg-background px-3 text-sm" value={format} onChange={(event) => setFormat(event.target.value)} disabled={started}>
         <option value="single">Eliminatória simples</option>
         <option value="robin">Todos contra todos</option>
+        <option value="groups">Grupos + mata-mata</option>
       </select>
       <Button type="button" variant="outline" onClick={() => void run(() => updateTournamentCategory(tournamentId, category.id, { name: label, format, bestOf: category.bestOf }))}>Salvar categoria</Button>
       {!started ? (
@@ -119,7 +120,7 @@ function CategoryEditor({
       ) : <p className="text-xs text-muted-foreground">Categoria em andamento: não dá para excluir nem trocar o formato.</p>}
       <ol className="grid gap-2">
         {players.map((player, index) => (
-          <li key={player.id} className="flex items-center gap-2 text-sm">
+          <li key={player.id} className="flex items-center gap-2 rounded-xl bg-muted/60 px-3 py-2 text-sm">
             <span className="min-w-0 flex-1 break-words">{player.name}{player.withdrawn ? " · Desistiu" : ""}</span>
             {!started ? (
               <>
@@ -175,14 +176,15 @@ function CategoryEditor({
 
 function NewCategory({ tournamentId, onChanged }: { tournamentId: string; onChanged: () => Promise<void> }) {
   const [name, setName] = useState("");
-  const [format, setFormat] = useState<"single" | "robin">("single");
+  const [format, setFormat] = useState<"single" | "robin" | "groups">("single");
   return (
     <section className="grid gap-2 rounded-2xl border border-dashed p-4">
       <h2 className="text-sm font-semibold">Nova categoria</h2>
       <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Masculino A" />
-      <select className="h-10 rounded-md border bg-background px-3 text-sm" value={format} onChange={(event) => setFormat(event.target.value as "single" | "robin")}>
+      <select className="h-10 rounded-md border bg-background px-3 text-sm" value={format} onChange={(event) => setFormat(event.target.value as "single" | "robin" | "groups")}>
         <option value="single">Eliminatória simples</option>
         <option value="robin">Todos contra todos</option>
+        <option value="groups">Grupos + mata-mata</option>
       </select>
       <Button type="button" variant="outline" onClick={() => void addTournamentCategory(tournamentId, { name, format }).then(onChanged)}>Adicionar categoria</Button>
     </section>
