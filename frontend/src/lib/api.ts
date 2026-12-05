@@ -535,6 +535,17 @@ export async function restoreMatches(matches: MatchRecord[]): Promise<void> {
   }
 }
 
+export async function deleteOpponent(id: string): Promise<void> {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    throw new ApiError("Conecte-se à internet para excluir o adversário.", 0);
+  }
+
+  const response = await fetch(`${API_URL}/api/opponents/${id}`, { method: "DELETE", headers: authHeaders() });
+  if (!response.ok) {
+    throw new ApiError(await readError(response, "Não foi possível excluir o adversário."), response.status);
+  }
+}
+
 export async function deleteMatch(id: string): Promise<void> {
   const response = await fetch(`${API_URL}/api/matches/${id}`, {
     method: "DELETE",
