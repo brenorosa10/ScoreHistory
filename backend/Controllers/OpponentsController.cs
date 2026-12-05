@@ -414,6 +414,19 @@ public sealed class OpponentsController(AppDbContext db) : ControllerBase
         return Ok(new InviteLinkResponse(token, $"/convite/{token}", invite.ExpiresAtUtc));
     }
 
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        var userId = CurrentUser.GetId(User);
+        if (userId is null)
+        {
+            return Unauthorized();
+        }
+
+        var removed = await OpponentRemoval.DeleteAsync(db, userId.Value, id, cancellationToken);
+        return removed ? NoContent() : NotFound(new { message = "Adversário não encontrado." });
+    }
+
     [HttpPost("{id:guid}/unlink")]
     public async Task<IActionResult> Unlink(Guid id, CancellationToken cancellationToken)
     {

@@ -12,12 +12,13 @@ import { SportBadges } from "@/components/sport-badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadingHint } from "@/components/ui/spinner";
-import { createOpponentInvite, DEFAULT_PAGE_SIZE, isNotFoundError, unlinkOpponent, type MatchRecord } from "@/lib/api";
+import { createOpponentInvite, DEFAULT_PAGE_SIZE, deleteOpponent, isNotFoundError, unlinkOpponent, type MatchRecord } from "@/lib/api";
+import { Dialog } from "@/components/ui/dialog";
 import { formatMonth, opponentMeta, toInitials } from "@/lib/format";
 import { ColoredScore } from "@/components/colored-score";
 import { drawCount, h2hScore, recordSummary } from "@/lib/record";
 import { setTone, setToneClass } from "@/lib/score";
-import { matchesQueryOptions, opponentQueryOptions, opponentSetsQueryOptions } from "@/lib/queries";
+import { dashboardQueryKey, matchesQueryKey, matchesQueryOptions, opponentQueryOptions, opponentSetsQueryOptions, opponentsQueryKey } from "@/lib/queries";
 
 export function OpponentDetailPage() {
   const { opponentId } = useParams({ from: "/app/adversarios/$opponentId" });
@@ -44,6 +45,7 @@ export function OpponentDetailPage() {
   const [revealedMatchId, setRevealedMatchId] = useState<string | null>(null);
   const [matchToDelete, setMatchToDelete] = useState<MatchRecord | null>(null);
   const [invitePath, setInvitePath] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const queryClient = useQueryClient();
   const invite = useMutation({
     mutationFn: () => createOpponentInvite(opponentId),
@@ -52,6 +54,16 @@ export function OpponentDetailPage() {
   const unlink = useMutation({
     mutationFn: () => unlinkOpponent(opponentId),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["opponents", opponentId] }),
+  });
+  const removeOpponent = useMutation({
+    mutationFn: () => deleteOpponent(opponentId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: opponentsQueryKey });
+      await queryClient.invalidateQueries({ queryKey: matchesQueryKey });
+      await queryClient.invalidateQueries({ queryKey: dashboardQueryKey });
+      queryClient.removeQueries({ queryKey: [...opponentsQueryKey, opponentId] });
+      void navigate({ to: "/adversarios" });
+    },
   });
 
   useEffect(() => {
@@ -268,7 +280,26 @@ export function OpponentDetailPage() {
             onPageChange={goToPage}
           />
         </section>
+
+        <Button type="button" variant="destructive" className="h-12" onClick={() => setConfirmDelete(true)}>
+          Excluir adversário
+        </Button>
       </main>
+
+      <Dialog
+        open={confirmDelete}
+        onClose={() => { if (!removeOpponent.isPending) setConfirmDelete(false); }}
+        title={`Excluir ${opponent.name}?`}
+        description={`${played} partidas contra ele também serão apagadas. Isso não pode ser desfeito.`}
+      >
+        {removeOpponent.isError ? <p className="mb-3 text-sm text-destructive">{removeOpponent.error.message}</p> : null}
+        <div className="grid grid-cols-2 gap-2">
+          <Button type="button" variant="outline" disabled={removeOpponent.isPending} onClick={() => setConfirmDelete(false)}>Cancelar</Button>
+          <Button type="button" variant="destructive" disabled={removeOpponent.isPending} onClick={() => removeOpponent.mutate()}>
+            {removeOpponent.isPending ? "Excluindo..." : "Excluir"}
+          </Button>
+        </div>
+      </Dialog>
 
       <DeleteMatchDialog
         match={matchToDelete}
