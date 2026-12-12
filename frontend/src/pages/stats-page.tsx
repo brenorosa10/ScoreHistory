@@ -20,6 +20,7 @@ export function StatsPage() {
   const [period, setPeriod] = useState<NonNullable<StatsQuery["period"]>>("month");
   const [sport, setSport] = useState("");
   const [surface, setSurface] = useState("");
+  const [matchType, setMatchType] = useState<"" | "singles" | "doubles">("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [exportError, setExportError] = useState<string | null>(null);
@@ -27,6 +28,7 @@ export function StatsPage() {
     period,
     sport: sport || undefined,
     surface: surface || undefined,
+    matchType: matchType || undefined,
     from: period === "range" ? from || undefined : undefined,
     to: period === "range" ? to || undefined : undefined,
   };
@@ -68,6 +70,13 @@ export function StatsPage() {
               </Field>
             </div>
           ) : null}
+          <Field label="Tipo" htmlFor="tipo">
+            <NativeSelect id="tipo" value={matchType} onChange={(event) => setMatchType(event.target.value as "" | "singles" | "doubles")}>
+              <option value="">Todos</option>
+              <option value="singles">Simples</option>
+              <option value="doubles">Duplas</option>
+            </NativeSelect>
+          </Field>
           <Field label="Esporte" htmlFor="esporte">
             <NativeSelect id="esporte" value={sport} onChange={(event) => setSport(event.target.value)}>
               <option value="">Todos</option>

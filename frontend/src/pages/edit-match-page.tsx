@@ -103,6 +103,7 @@ export function EditMatchPage() {
 function toFormValues(match: MatchRecord): MatchFormValues {
   return {
     sport: normalizeRacketSport(match.sport),
+    matchType: match.matchType === "doubles" ? "doubles" : "singles",
     opponentId: match.opponentId,
     partnerId: match.partnerId ?? "",
     partnerName: match.partnerName ?? "",

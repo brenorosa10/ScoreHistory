@@ -21,6 +21,7 @@ public sealed class Match
     public decimal? DistanceKm { get; set; }
     public int? Calories { get; set; }
     public int? AvgHeartRate { get; set; }
+    public string MatchType { get; set; } = "singles";
     public Guid? LinkedMatchId { get; set; }
     public string? ConfirmationStatus { get; set; }
     public string? ConfirmationNote { get; set; }

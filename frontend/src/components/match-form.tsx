@@ -17,7 +17,6 @@ import {
   PLAYER_SPORTS,
   courtApplies,
   defaultMatchSport,
-  isDoublesSport,
   opponentPlaysSport,
   rememberMatchSport,
   shouldAskMatchSport,
@@ -37,6 +36,7 @@ import {
 
 export type MatchFormValues = {
   sport: string;
+  matchType: "singles" | "doubles";
   opponentId: string;
   partnerId: string;
   partnerName: string;
@@ -107,6 +107,7 @@ export function MatchForm({
   } = useForm<MatchFormValues>({
     defaultValues: {
       sport: defaultValues?.sport || defaultMatchSport(undefined),
+      matchType: "singles",
       opponentId: "",
       partnerId: "",
       partnerName: "",
@@ -225,10 +226,11 @@ export function MatchForm({
           onSubmit({
           sport: values.sport,
           opponentId: values.opponentId,
-          partnerName: isDoublesSport(values.sport) ? values.partnerName : "",
-          partnerId: isDoublesSport(values.sport) ? values.partnerId || null : null,
-          secondOpponentName: isDoublesSport(values.sport) ? values.secondOpponentName : "",
-          secondOpponentId: isDoublesSport(values.sport) ? values.secondOpponentId || null : null,
+          matchType: values.matchType,
+          partnerName: values.matchType === "doubles" ? values.partnerName : "",
+          partnerId: values.matchType === "doubles" ? values.partnerId || null : null,
+          secondOpponentName: values.matchType === "doubles" ? values.secondOpponentName : "",
+          secondOpponentId: values.matchType === "doubles" ? values.secondOpponentId || null : null,
           racketId: values.racketId || null,
           score: formatScore(values.sets),
           won: values.won === "draw" ? null : values.won === "true",
@@ -311,7 +313,7 @@ export function MatchForm({
           />
         </Field>
 
-        <Field label="Data" htmlFor="playedAt" hint={playedAtLabel ?? undefined} error={errors.playedAt?.message}>
+        <Field label="Data" htmlFor="playedAt" hint={playedAt === todayInputValue() ? `${playedAtLabel ?? "Hoje"} · data de hoje` : playedAtLabel ?? undefined} error={errors.playedAt?.message}>
           <Input
             id="playedAt"
             type="date"
@@ -356,9 +358,21 @@ export function MatchForm({
           </NativeSelect>
         </Field>
 
-        {isDoublesSport(sport) ? (
+        <Field label="Tipo" htmlFor="matchType">
+          <OptionGroup
+            name="matchType"
+            columns={2}
+            options={[
+              { value: "singles", label: "Simples" },
+              { value: "doubles", label: "Duplas" },
+            ]}
+            value={watch("matchType")}
+            onChange={(value) => setValue("matchType", value as "singles" | "doubles")}
+          />
+        </Field>
+        {watch("matchType") === "doubles" ? (
           <>
-            <Field label="Sua dupla" htmlFor="partnerId" hint="opcional">
+            <Field label="Parceiro" htmlFor="partnerId" hint="opcional">
               <Controller
                 control={control}
                 name="partnerId"
@@ -367,7 +381,7 @@ export function MatchForm({
                     value={field.value}
                     sport={sport}
                     onChange={field.onChange}
-                    emptyLabel="Selecionar parceiro"
+                    emptyLabel="Opcional"
                     clearable
                   />
                 )}
@@ -385,7 +399,7 @@ export function MatchForm({
                     value={field.value}
                     sport={sport}
                     onChange={field.onChange}
-                    emptyLabel="Selecionar segundo adversário"
+                    emptyLabel="Opcional"
                     clearable
                   />
                 )}
@@ -404,20 +418,20 @@ export function MatchForm({
         <h2 className="text-sm font-semibold">Esforço</h2>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Horas" htmlFor="durationHours" hint="opcional" error={errors.durationHours?.message}>
-            <Input id="durationHours" inputMode="numeric" placeholder="1" {...register("durationHours")} />
+            <Input id="durationHours" inputMode="numeric" placeholder="ex.: 1" {...register("durationHours")} />
           </Field>
           <Field label="Minutos" htmlFor="durationMinutes" hint="opcional">
-            <Input id="durationMinutes" inputMode="numeric" placeholder="25" {...register("durationMinutes")} />
+            <Input id="durationMinutes" inputMode="numeric" placeholder="ex.: 25" {...register("durationMinutes")} />
           </Field>
         </div>
         <Field label="Km percorridos" htmlFor="distanceKm" hint="opcional" error={errors.distanceKm?.message}>
-          <Input id="distanceKm" inputMode="decimal" placeholder="3,2" {...register("distanceKm")} />
+          <Input id="distanceKm" inputMode="decimal" placeholder="ex.: 3,2 km" {...register("distanceKm")} />
         </Field>
         <Field label="Kcal gastas" htmlFor="calories" hint="opcional" error={errors.calories?.message}>
-          <Input id="calories" inputMode="numeric" placeholder="540" {...register("calories")} />
+          <Input id="calories" inputMode="numeric" placeholder="ex.: 540 kcal" {...register("calories")} />
         </Field>
-        <Field label="Frequência cardíaca média" htmlFor="avgHeartRate" hint="opcional, bpm" error={errors.avgHeartRate?.message}>
-          <Input id="avgHeartRate" inputMode="numeric" placeholder="142" {...register("avgHeartRate")} />
+        <Field label="FC média" htmlFor="avgHeartRate" hint="opcional" error={errors.avgHeartRate?.message}>
+          <Input id="avgHeartRate" inputMode="numeric" placeholder="ex.: 145 bpm" {...register("avgHeartRate")} />
         </Field>
       </section>
 

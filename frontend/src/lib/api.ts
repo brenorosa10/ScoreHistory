@@ -181,6 +181,7 @@ export type MatchRecord = {
   distanceKm?: number | null;
   calories?: number | null;
   avgHeartRate?: number | null;
+  matchType?: "singles" | "doubles" | null;
   confirmationStatus?: "pending" | "confirmed" | "contested" | null;
   confirmationNote?: string | null;
   linkedMatchId?: string | null;
@@ -212,6 +213,7 @@ export type MatchPayload = {
   distanceKm?: number | null;
   calories?: number | null;
   avgHeartRate?: number | null;
+  matchType?: "singles" | "doubles";
 };
 
 export const DEFAULT_PAGE_SIZE = 10;
@@ -506,6 +508,7 @@ export async function createMatch(payload: MatchPayload): Promise<MatchRecord> {
       distanceKm: body.distanceKm ?? null,
       calories: body.calories ?? null,
       avgHeartRate: body.avgHeartRate ?? null,
+      matchType: body.matchType ?? "singles",
       pendingSync: true,
     };
   }
@@ -759,6 +762,7 @@ export type StatsQuery = {
   to?: string;
   sport?: string;
   surface?: string;
+  matchType?: "singles" | "doubles";
 };
 
 export async function getStats(params: StatsQuery = {}): Promise<StatsResponse> {
@@ -769,6 +773,7 @@ export async function getStats(params: StatsQuery = {}): Promise<StatsResponse> 
       to: params.to,
       sport: params.sport,
       surface: params.surface,
+      matchType: params.matchType,
     })}`,
     { headers: authHeaders() },
   );
@@ -806,6 +811,7 @@ export async function getRecordBoard(params: StatsQuery = {}): Promise<RecordBoa
       to: params.to,
       sport: params.sport,
       surface: params.surface,
+      matchType: params.matchType,
     })}`,
     { headers: authHeaders() },
   );

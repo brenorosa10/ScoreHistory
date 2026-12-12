@@ -171,6 +171,7 @@ export function SwipeableMatchRow({
                 {hideOpponentName ? formatShortDate(match.playedAt) : match.opponentName}
               </p>
               {match.sport ? <SportBadge sport={match.sport} /> : null}
+              <span className="rounded-full bg-muted px-1.5 py-0.5 text-[0.65rem] font-semibold text-muted-foreground">{match.matchType === "doubles" ? "Duplas" : "Simples"}</span>
               {match.confirmationStatus === "pending" ? <span className="text-[0.65rem] font-semibold text-warning">pendente</span> : null}
               {match.confirmationStatus === "confirmed" ? <span className="text-[0.65rem] font-semibold text-success">confirmada</span> : null}
               {match.confirmationStatus === "contested" ? <span className="text-[0.65rem] font-semibold text-destructive">contestada</span> : null}

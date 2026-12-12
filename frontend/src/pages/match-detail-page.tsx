@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { confirmMatch, contestMatch, isNotFoundError } from "@/lib/api";
 import { SportBadge } from "@/components/sport-badge";
 import { formatDuration, formatFullDate, formatKilometers, opponentMeta } from "@/lib/format";
-import { courtApplies, isDoublesSport } from "@/lib/player-sports";
+import { courtApplies } from "@/lib/player-sports";
 import { ShareMatchCard } from "@/components/share-match-card";
 import { ColoredScore } from "@/components/colored-score";
 import { resultBannerClass, resultLabel } from "@/lib/match-result";
@@ -129,7 +129,8 @@ export function MatchDetailPage() {
               </span>
             ) : null}
           </div>
-          {isDoublesSport(match.sport) && (match.partnerName || match.secondOpponentName) ? (
+          <p className="text-xs font-semibold text-muted-foreground">{match.matchType === "doubles" ? "Duplas" : "Simples"}</p>
+          {match.matchType === "doubles" && (match.partnerName || match.secondOpponentName) ? (
             <p className="text-sm">
               {match.partnerName ? `Dupla: ${match.partnerName}` : "Dupla não informada"}
               {match.secondOpponentName ? ` · Adversários: ${match.opponentName} e ${match.secondOpponentName}` : ""}

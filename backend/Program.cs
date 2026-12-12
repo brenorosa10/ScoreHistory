@@ -239,6 +239,8 @@ static async Task EnsureSchemaAsync(IServiceProvider services)
             ALTER TABLE matches ADD COLUMN IF NOT EXISTS "DistanceKm" numeric(8,2);
             ALTER TABLE matches ADD COLUMN IF NOT EXISTS "Calories" integer;
             ALTER TABLE matches ADD COLUMN IF NOT EXISTS "AvgHeartRate" integer;
+            ALTER TABLE matches ADD COLUMN IF NOT EXISTS "MatchType" character varying(16) NOT NULL DEFAULT 'singles';
+            UPDATE matches SET "MatchType" = 'singles' WHERE "MatchType" IS NULL OR "MatchType" = '';
 
             CREATE TABLE IF NOT EXISTS goals (
                 "Id" uuid NOT NULL,
