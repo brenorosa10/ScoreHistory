@@ -70,7 +70,7 @@ async function renderCard(match: MatchRecord): Promise<Blob> {
   wrapText(context, match.opponentName, 72, 580, 936, 64);
   context.font = "500 40px sans-serif";
   context.fillStyle = "#d1fae5";
-  context.fillText(`${formatFullDate(match.playedAt)} · ${match.sport ?? "Tênis"}`, 72, 860);
+  context.fillText(`${formatFullDate(match.playedAt)} · ${match.sport ?? "Tênis"} · ${match.matchType === "doubles" ? "Duplas" : "Simples"}`, 72, 860);
   const surface = match.surface || match.courtType;
   if (surface) {
     context.fillText(surface, 72, 920);

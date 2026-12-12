@@ -45,6 +45,7 @@ public sealed class StatsController(AppDbContext db) : ControllerBase
         [FromQuery] DateTime? to,
         [FromQuery] string? sport,
         [FromQuery] string? surface,
+        [FromQuery] string? matchType,
         CancellationToken cancellationToken)
     {
         var userId = CurrentUser.GetId(User);
@@ -64,6 +65,11 @@ public sealed class StatsController(AppDbContext db) : ControllerBase
         if (sportFilter is not null)
         {
             query = query.Where(match => match.Sport == sportFilter);
+        }
+
+        if (matchType is "singles" or "doubles")
+        {
+            query = query.Where(match => match.MatchType == matchType);
         }
 
         var rows = await query
@@ -135,6 +141,7 @@ public sealed class StatsController(AppDbContext db) : ControllerBase
         [FromQuery] DateTime? to,
         [FromQuery] string? sport,
         [FromQuery] string? surface,
+        [FromQuery] string? matchType,
         CancellationToken cancellationToken)
     {
         var userId = CurrentUser.GetId(User);
@@ -154,6 +161,11 @@ public sealed class StatsController(AppDbContext db) : ControllerBase
         if (sportFilter is not null)
         {
             query = query.Where(match => match.Sport == sportFilter);
+        }
+
+        if (matchType is "singles" or "doubles")
+        {
+            query = query.Where(match => match.MatchType == matchType);
         }
 
         var rows = await query

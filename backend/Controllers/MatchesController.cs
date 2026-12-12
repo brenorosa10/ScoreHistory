@@ -43,6 +43,7 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         decimal? DistanceKm,
         int? Calories,
         int? AvgHeartRate,
+        string? MatchType = "singles",
         string? Surface = null,
         bool SurfaceSpecified = false);
 
@@ -78,7 +79,8 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         string? ConfirmationNote,
         Guid? LinkedMatchId,
         string? TournamentName,
-        bool CanConfirm);
+        bool CanConfirm,
+        string MatchType);
 
     public sealed record RestoreMatchesRequest(IReadOnlyList<MatchResponse> Matches);
 
@@ -207,10 +209,6 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
             Won = request.Won,
             CourtType = prepared.CourtType!,
             Sport = prepared.Sport!,
-            PartnerName = prepared.PartnerName,
-            PartnerId = prepared.PartnerId,
-            SecondOpponentName = prepared.SecondOpponentName,
-            SecondOpponentId = prepared.SecondOpponentId,
             RacketId = prepared.RacketId,
             Surface = prepared.Surface,
             PlayedAt = request.PlayedAt?.ToUniversalTime() ?? DateTime.UtcNow,
@@ -222,7 +220,12 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
             DurationMinutes = request.DurationMinutes,
             DistanceKm = request.DistanceKm,
             Calories = request.Calories,
-            AvgHeartRate = request.AvgHeartRate
+            AvgHeartRate = request.AvgHeartRate,
+            MatchType = request.MatchType == "doubles" ? "doubles" : "singles",
+            PartnerName = request.MatchType == "doubles" ? prepared.PartnerName : null,
+            PartnerId = request.MatchType == "doubles" ? prepared.PartnerId : null,
+            SecondOpponentName = request.MatchType == "doubles" ? prepared.SecondOpponentName : null,
+            SecondOpponentId = request.MatchType == "doubles" ? prepared.SecondOpponentId : null
         };
 
         db.Matches.Add(match);
@@ -306,6 +309,14 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
         match.DistanceKm = request.DistanceKm;
         match.Calories = request.Calories;
         match.AvgHeartRate = request.AvgHeartRate;
+        match.MatchType = request.MatchType == "doubles" ? "doubles" : "singles";
+        if (match.MatchType != "doubles")
+        {
+            match.PartnerName = null;
+            match.PartnerId = null;
+            match.SecondOpponentName = null;
+            match.SecondOpponentId = null;
+        }
 
         await db.SaveChangesAsync(cancellationToken);
         await MatchLinks.ResetAfterEditAsync(db, match, cancellationToken);
@@ -647,7 +658,8 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
             match.ConfirmationNote,
             match.LinkedMatchId,
             match.TournamentName,
-            match.AwaitingUserId == CurrentUser.GetId(User));
+            match.AwaitingUserId == CurrentUser.GetId(User),
+            string.IsNullOrWhiteSpace(match.MatchType) ? "singles" : match.MatchType);
 
     private static string? TrimToNull(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
