@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/page-header";
 import { WinRateChart } from "@/components/win-rate-chart";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { downloadMatchExport, type OpponentRecord, type StatsQuery } from "@/lib/api";
+import { STATS_PERIODS, statsPeriodQuery, type StatsPeriod } from "@/lib/stats-period";
 import { h2hScore, recordSummary, WIN_RATE_HINT, winRateTone } from "@/lib/record";
 import { meQueryOptions, recordBoardQueryOptions, statsQueryOptions } from "@/lib/queries";
 import { sportsOrTennis } from "@/lib/player-sports";
@@ -18,20 +19,24 @@ const SURFACES = ["Saibro", "Rápida", "Grama", "Areia"] as const;
 
 export function StatsPage() {
   const { data: user } = useQuery(meQueryOptions());
-  const [period, setPeriod] = useState<NonNullable<StatsQuery["period"]>>("month");
+  const [period, setPeriod] = useState<StatsPeriod>("month");
   const [sport, setSport] = useState("");
   const [surface, setSurface] = useState("");
   const [matchType, setMatchType] = useState<"" | "singles" | "doubles">("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [exportError, setExportError] = useState<string | null>(null);
+  const selectedPeriod = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    selectedPeriod.current?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, [period]);
+  const window = statsPeriodQuery(period, new Date(), { from, to });
   const query: StatsQuery = {
-    period,
+    ...window,
     sport: sport || undefined,
     surface: surface || undefined,
     matchType: matchType || undefined,
-    from: period === "range" ? from || undefined : undefined,
-    to: period === "range" ? to || undefined : undefined,
   };
   const { data, isPending, isError } = useQuery(statsQueryOptions(query));
   const { data: board } = useQuery(recordBoardQueryOptions(query));
@@ -50,17 +55,34 @@ export function StatsPage() {
       <PageHeader title="Estatísticas" description="Aproveitamento" back />
       <main className="grid gap-5 px-4 pt-4 md:px-8">
         <section className="grid gap-3 rounded-3xl border bg-card p-4 shadow-[var(--shadow-card)]">
-          <Field label="Período" htmlFor="periodo">
-            <NativeSelect
-              id="periodo"
-              value={period}
-              onChange={(event) => setPeriod(event.target.value as NonNullable<StatsQuery["period"]>)}
+          <div className="grid gap-2">
+            <p className="text-sm font-medium" id="periodo-label">Período</p>
+            <div
+              role="radiogroup"
+              aria-labelledby="periodo-label"
+              className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
             >
-              <option value="month">Mês atual</option>
-              <option value="year">Ano atual</option>
-              <option value="range">Intervalo</option>
-            </NativeSelect>
-          </Field>
+              {STATS_PERIODS.map((item) => {
+                const selected = period === item.value;
+                return (
+                  <button
+                    key={item.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    ref={selected ? selectedPeriod : undefined}
+                    onClick={() => setPeriod(item.value)}
+                    className={cn(
+                      "h-10 shrink-0 rounded-full border px-3.5 text-sm font-semibold outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                      selected ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card text-muted-foreground",
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           {period === "range" ? (
             <div className="grid grid-cols-2 gap-3">
               <Field label="De" htmlFor="de">

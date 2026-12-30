@@ -1,3 +1,4 @@
+using ScoreHistory.Api.Controllers;
 using ScoreHistory.Api.Services;
 using Xunit;
 
@@ -128,5 +129,17 @@ public class StatsAndExchangeTests
         var (start, end) = GoalRules.Window(GoalRules.Month, new DateTime(2026, 6, 15, 15, 0, 0, DateTimeKind.Utc));
         Assert.True(end > start);
         Assert.Equal(TimeSpan.FromDays(30), end - start);
+    }
+
+    [Fact]
+    public void Stats_range_dates_use_Sao_Paulo_days()
+    {
+        var (start, end) = StatsController.ResolveWindow(
+            "range",
+            new DateTime(2026, 12, 28),
+            new DateTime(2026, 12, 30));
+
+        Assert.Equal(new DateTime(2026, 12, 28, 3, 0, 0, DateTimeKind.Utc), start);
+        Assert.Equal(new DateTime(2026, 12, 31, 3, 0, 0, DateTimeKind.Utc), end);
     }
 }

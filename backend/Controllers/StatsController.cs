@@ -224,8 +224,9 @@ public sealed class StatsController(AppDbContext db) : ControllerBase
         var normalized = (period ?? "month").Trim().ToLowerInvariant();
         if (normalized is "range" or "intervalo")
         {
-            var start = (from ?? now.AddMonths(-1)).ToUniversalTime();
-            var end = (to ?? now).ToUniversalTime().Date.AddDays(1);
+            var zone = GoalRules.Brazil();
+            var start = from is null ? now.AddMonths(-1) : RangeBound(from.Value, zone, endOfDay: false);
+            var end = to is null ? now : RangeBound(to.Value, zone, endOfDay: true);
             if (end <= start)
             {
                 end = start.AddDays(1);
@@ -236,5 +237,19 @@ public sealed class StatsController(AppDbContext db) : ControllerBase
 
         var window = GoalRules.Window(normalized is "year" or "ano" ? GoalRules.Year : GoalRules.Month, now);
         return window;
+    }
+
+    private static DateTime RangeBound(DateTime value, TimeZoneInfo zone, bool endOfDay)
+    {
+        if (value.TimeOfDay == TimeSpan.Zero)
+        {
+            var local = endOfDay ? value.Date.AddDays(1) : value.Date;
+            return TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), zone);
+        }
+
+        var instant = value.Kind == DateTimeKind.Unspecified
+            ? DateTime.SpecifyKind(value, DateTimeKind.Utc)
+            : value.ToUniversalTime();
+        return endOfDay ? instant.AddTicks(1) : instant;
     }
 }
