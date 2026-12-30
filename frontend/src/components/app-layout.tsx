@@ -5,7 +5,6 @@ import {
   Briefcase,
   History,
   Home,
-  MoreHorizontal,
   Plus,
   Swords,
   Trophy,
@@ -13,6 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BrandMark } from "@/components/brand-mark";
+import { MoreMenu } from "@/components/more-menu";
 import { pendingMatches } from "@/lib/api";
 import { ExpenseSheetProvider } from "@/components/expense-sheet";
 import { SyncStatus } from "@/components/sync-status";
@@ -105,14 +105,6 @@ export function AppLayout() {
             aria-label="Navegação principal"
             className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/92 backdrop-blur-md md:hidden"
           >
-            {more ? (
-              <div className="grid gap-1 border-b bg-card px-3 py-2">
-                <MoreLink to="/estatisticas" label="Estatísticas" icon={BarChart3} />
-                <MoreLink to="/adversarios" label="Adversários" icon={Swords} />
-                <MoreLink to="/gestao" label="Gestão" icon={Briefcase} />
-                <MoreLink to="/perfil" label="Perfil" icon={UserRound} />
-              </div>
-            ) : null}
             <div className="relative mx-auto grid h-[4.35rem] max-w-lg grid-cols-5 items-center px-1 pb-[env(safe-area-inset-bottom)]">
               <NavTab to="/" label="Início" icon={Home} active={pathname === "/"} badge={pendingCount} />
               <NavTab
@@ -140,21 +132,7 @@ export function AppLayout() {
                 icon={Trophy}
                 active={pathname.startsWith("/torneios") || pathname.startsWith("/circuitos")}
               />
-              <button
-                type="button"
-                aria-label="Mais"
-                aria-expanded={more}
-                onClick={() => setMore((value) => !value)}
-                className={cn(
-                  "mx-auto flex h-full w-full flex-col items-center justify-center gap-1 text-[0.68rem] font-semibold transition-colors",
-                  more || moreActive ? "text-primary" : "text-muted-foreground",
-                )}
-              >
-                <span className={cn("flex h-7 w-10 items-center justify-center rounded-full", (more || moreActive) && "bg-primary/12")}>
-                  <MoreHorizontal className="size-5" aria-hidden />
-                </span>
-                Mais
-              </button>
+              <MoreMenu open={more} onOpenChange={setMore} active={moreActive} />
             </div>
           </nav>
         )}
@@ -230,19 +208,3 @@ function NavTab({
   );
 }
 
-function MoreLink({
-  to,
-  label,
-  icon: Icon,
-}: {
-  to: "/estatisticas" | "/adversarios" | "/gestao" | "/perfil";
-  label: string;
-  icon: typeof Home;
-}) {
-  return (
-    <Link to={to} className="flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-medium hover:bg-accent">
-      <Icon className="size-4 text-primary" aria-hidden />
-      {label}
-    </Link>
-  );
-}
