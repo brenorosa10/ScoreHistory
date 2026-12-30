@@ -1,4 +1,4 @@
-import { enqueueMatch, removeQueuedMatch } from "@/lib/offline-queue";
+import { clearOfflineCache, enqueueMatch, removeQueuedMatch } from "@/lib/offline-queue";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "";
 const TOKEN_KEY = "scorehistory.token";
@@ -41,8 +41,17 @@ export function isNotFoundError(error: unknown): boolean {
 }
 
 async function readError(response: Response, fallback: string): Promise<string> {
+  if (response.status === 401 && getStoredToken()) {
+    await clearSession();
+  }
   const error = (await response.json().catch(() => null)) as { message?: string } | null;
-  return error?.message ?? fallback;
+  if (error?.message) {
+    return error.message;
+  }
+  if (response.status === 429) {
+    return "Muitas tentativas. Tente novamente em alguns minutos.";
+  }
+  return fallback;
 }
 
 export function getStoredToken(): string | null {
@@ -55,6 +64,11 @@ export function storeToken(token: string): void {
 
 export function clearToken(): void {
   localStorage.removeItem(TOKEN_KEY);
+}
+
+export async function clearSession(): Promise<void> {
+  clearToken();
+  await clearOfflineCache();
 }
 
 export async function createUser(
@@ -95,6 +109,9 @@ export async function me(accessToken: string): Promise<MeResponse> {
   });
 
   if (!response.ok) {
+    if (response.status === 401) {
+      await clearSession();
+    }
     throw new ApiError("Sessão inválida.", response.status);
   }
 
@@ -342,6 +359,9 @@ function authHeaders(): HeadersInit {
 
 async function parseJson<T>(response: Response, fallback: string): Promise<T> {
   if (!response.ok) {
+    if (response.status === 401) {
+      await clearSession();
+    }
     throw new ApiError(await readError(response, fallback), response.status);
   }
 
@@ -975,9 +995,15 @@ export async function changePassword(currentPassword: string, newPassword: strin
     body: JSON.stringify({ currentPassword, newPassword }),
   });
   if (!response.ok) {
+    if (response.status === 401) {
+      await clearSession();
+    }
     throw new ApiError(await readError(response, "Não foi possível alterar a senha."), response.status);
   }
-  const body = (await response.json()) as { message?: string };
+  const body = (await response.json()) as { message?: string; accessToken?: string };
+  if (body.accessToken) {
+    storeToken(body.accessToken);
+  }
   return body.message ?? "Senha alterada.";
 }
 
@@ -1314,7 +1340,10 @@ export async function confirmStageImport(name: string, fileName: string, base64:
 
 export async function downloadStageWorkbook(id: string): Promise<void> {
   const response = await fetch(`${API_URL}/api/tournaments/${id}/export.xlsx`, { headers: authHeaders() });
-  if (!response.ok) throw new ApiError("Não foi possível exportar a planilha.", response.status);
+  if (!response.ok) {
+    if (response.status === 401) await clearSession();
+    throw new ApiError("Não foi possível exportar a planilha.", response.status);
+  }
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

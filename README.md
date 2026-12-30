@@ -35,19 +35,16 @@ Ou, na raiz do repositório: `npm run dev:frontend`.
 | Método | Rota | Auth |
 | --- | --- | --- |
 | POST | `/api/users` | público (criação de usuário) |
-| GET | `/api/users/{id}` | Bearer JWT |
+| GET | `/api/users/{id}` | Bearer JWT (somente o próprio usuário) |
 | POST | `/api/auth/login` | público |
 | POST | `/api/auth/forgot-password` | público (resposta genérica, limite de 5 pedidos a cada 15 minutos por IP) |
 | POST | `/api/auth/reset-password` | público (token de uso único, 30 minutos, guardado só como hash SHA-256) |
 | POST | `/api/auth/change-password` | Bearer JWT |
 | GET | `/api/auth/me` | Bearer JWT |
 
-Usuário de desenvolvimento:
+Em Development, a API cria a conta `admin@scorehistory.local` somente se `Demo__Password` estiver definida. Fora de Development essa conta, se existir, fica desativada no startup.
 
-- email: `admin@scorehistory.local`
-- senha: `Admin123!`
-
-A chave JWT local está em `backend/appsettings.Development.json`. Em produção, defina `Jwt__Key` com no mínimo 32 caracteres.
+A chave JWT local de desenvolvimento está em `backend/appsettings.Development.json`. Em produção, defina `Jwt__Key` com no mínimo 32 bytes. O token vale 7 dias e deixa de valer quando a senha muda.
 
 ## E-mail (redefinição de senha)
 

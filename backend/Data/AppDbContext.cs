@@ -36,6 +36,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(user => user.Name).HasMaxLength(256);
             entity.Property(user => user.PasswordHash).IsRequired();
             entity.Property(user => user.Sports).HasMaxLength(64);
+            entity.Property(user => user.TokenVersion).HasDefaultValue(0);
         });
 
         modelBuilder.Entity<Opponent>(entity =>

@@ -1,5 +1,10 @@
+using System.Net;
+using System.Security.Claims;
 using System.Text;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using ScoreHistory.Api.Auth;
@@ -30,6 +35,40 @@ builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connect
 builder.Services.AddScoped<UserStore>();
 builder.Services.AddSingleton<JwtTokenService>();
 builder.Services.AddSingleton(new ForgotPasswordLimiter());
+builder.Services.AddSingleton<EmailRateLimiter>();
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+    options.KnownProxies.Add(IPAddress.Loopback);
+    options.KnownProxies.Add(IPAddress.IPv6Loopback);
+    options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("10.0.0.0"), 8));
+    options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("172.16.0.0"), 12));
+    options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("192.168.0.0"), 16));
+});
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, token) =>
+    {
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new { message = "Muitas tentativas. Tente novamente em alguns minutos." },
+            token);
+    };
+    options.AddPolicy("sensitive", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(15),
+                QueueLimit = 0
+            }));
+});
 var smtp = builder.Configuration.GetSection(SmtpOptions.SectionName).Get<SmtpOptions>() ?? new SmtpOptions();
 builder.Services.AddSingleton(smtp);
 builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
@@ -39,9 +78,9 @@ builder.Services.Configure<JwtOptions>(jwtSection);
 var jwt = jwtSection.Get<JwtOptions>()
     ?? throw new InvalidOperationException("Jwt configuration is missing.");
 
-if (jwt.Key.Length < 32)
+if (string.IsNullOrWhiteSpace(jwt.Key) || Encoding.UTF8.GetByteCount(jwt.Key) < 32)
 {
-    throw new InvalidOperationException("Jwt:Key must be at least 32 characters.");
+    throw new InvalidOperationException("Jwt:Key must be at least 32 bytes. Set Jwt__Key.");
 }
 
 builder.Services
@@ -58,6 +97,27 @@ builder.Services
             ValidAudience = jwt.Audience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
             ClockSkew = TimeSpan.FromMinutes(1)
+        };
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var id = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier)
+                    ?? context.Principal?.FindFirstValue("sub");
+                var version = context.Principal?.FindFirstValue("tv");
+                if (id is null || !Guid.TryParse(id, out var userId) || version is null)
+                {
+                    context.Fail("Token revogado.");
+                    return;
+                }
+
+                var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(item => item.Id == userId);
+                if (user is null || user.TokenVersion.ToString() != version)
+                {
+                    context.Fail("Token revogado.");
+                }
+            }
         };
     });
 
@@ -81,7 +141,7 @@ app.MapGet("/api/health", () => Results.Ok(new { ok = true }));
 
 app.Lifetime.ApplicationStarted.Register(() =>
 {
-    _ = EnsureSchemaAsync(app.Services);
+    _ = EnsureSchemaAsync(app.Services, app.Environment, app.Configuration);
 });
 
 if (app.Environment.IsDevelopment())
@@ -89,6 +149,17 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.UseForwardedHeaders();
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'";
+    context.Response.Headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    context.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()";
+    await next();
+});
 app.UseCors("frontend");
 
 if (!app.Environment.IsDevelopment() && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("PORT")))
@@ -98,6 +169,7 @@ if (!app.Environment.IsDevelopment() && string.IsNullOrEmpty(Environment.GetEnvi
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.MapControllers();
 
 app.Run();
@@ -120,7 +192,7 @@ static string? NormalizePostgres(string? connectionString)
     return trimmed;
 }
 
-static async Task EnsureSchemaAsync(IServiceProvider services)
+static async Task EnsureSchemaAsync(IServiceProvider services, IHostEnvironment environment, IConfiguration configuration)
 {
     try
     {
@@ -462,6 +534,13 @@ static async Task EnsureSchemaAsync(IServiceProvider services)
             ALTER TABLE tournament_matches ADD COLUMN IF NOT EXISTS "Court" character varying(40);
             ALTER TABLE tournament_matches ADD COLUMN IF NOT EXISTS "Phase" character varying(16) NOT NULL DEFAULT 'main';
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_tournaments_PublicToken" ON tournaments ("PublicToken") WHERE "PublicToken" IS NOT NULL;
+            ALTER TABLE users ADD COLUMN IF NOT EXISTS "TokenVersion" integer NOT NULL DEFAULT 0;
+            UPDATE users SET "Email" = lower("Email")
+            WHERE "Email" <> lower("Email")
+              AND NOT EXISTS (
+                SELECT 1 FROM users other
+                WHERE other."Id" <> users."Id" AND lower(other."Email") = lower(users."Email")
+              );
 
             CREATE TABLE IF NOT EXISTS circuits (
                 "Id" uuid NOT NULL,
@@ -482,7 +561,20 @@ static async Task EnsureSchemaAsync(IServiceProvider services)
 
             """);
         await db.Database.ExecuteSqlRawAsync(LedgerBackfill.Sql);
-        await scope.ServiceProvider.GetRequiredService<UserStore>().EnsureDemoUserAsync();
+        var tournaments = await db.Tournaments.Where(item => item.PublicToken != null).ToListAsync();
+        foreach (var tournament in tournaments)
+        {
+            if (tournament.PublicToken is { Length: not 64 })
+            {
+                tournament.PublicToken = TokenHash.Sha256(tournament.PublicToken);
+            }
+        }
+
+        await db.SaveChangesAsync();
+        await DemoAccount.ApplyAsync(
+            scope.ServiceProvider.GetRequiredService<UserStore>(),
+            environment.IsDevelopment(),
+            configuration["Demo:Password"]);
     }
     catch (Exception ex)
     {

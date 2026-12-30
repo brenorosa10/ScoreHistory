@@ -96,7 +96,7 @@ export function RegisterPage() {
         <Field
           label="Senha"
           htmlFor="password"
-          hint="mín. 6 caracteres"
+          hint="mín. 8 caracteres"
           error={errors.password?.message}
         >
           <PasswordInput
@@ -107,8 +107,8 @@ export function RegisterPage() {
             {...register("password", {
               required: "Informe a senha.",
               minLength: {
-                value: 6,
-                message: "A senha deve ter pelo menos 6 caracteres.",
+                value: 8,
+                message: "A senha deve ter pelo menos 8 caracteres.",
               },
             })}
           />

@@ -8,4 +8,5 @@ public sealed class User
     public required string PasswordHash { get; set; }
     public string? Sports { get; set; }
     public bool SportsConfirmed { get; set; }
+    public int TokenVersion { get; set; }
 }

@@ -94,6 +94,23 @@ export async function listQueuedMatches(): Promise<QueuedMatch[]> {
   return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
+export async function clearOfflineCache(): Promise<void> {
+  try {
+    const db = await openDb();
+    const tx = db.transaction([OUTBOX, KV], "readwrite");
+    tx.objectStore(OUTBOX).clear();
+    tx.objectStore(KV).clear();
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+    notify();
+  } catch {
+    // IndexedDB indisponível: o token já foi removido.
+  }
+}
+
 export async function kvGet<T>(key: string): Promise<T | undefined> {
   const db = await openDb();
   const tx = db.transaction(KV, "readonly");

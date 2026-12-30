@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using ScoreHistory.Api.Auth;
 using ScoreHistory.Api.Models;
 using ScoreHistory.Api.Services;
@@ -8,7 +9,7 @@ namespace ScoreHistory.Api.Controllers;
 
 [ApiController]
 [Route("api/users")]
-public sealed class UsersController(UserStore users) : ControllerBase
+public sealed class UsersController(UserStore users, EmailRateLimiter emails) : ControllerBase
 {
     public sealed record CreateUserRequest(string Email, string Password, string Name);
 
@@ -18,6 +19,7 @@ public sealed class UsersController(UserStore users) : ControllerBase
 
     [HttpPost]
     [AllowAnonymous]
+    [EnableRateLimiting("sensitive")]
     public async Task<ActionResult<UserResponse>> Create(
         [FromBody] CreateUserRequest request,
         CancellationToken cancellationToken)
@@ -29,14 +31,19 @@ public sealed class UsersController(UserStore users) : ControllerBase
             return BadRequest(new { message = "Nome, email e senha são obrigatórios." });
         }
 
-        if (request.Password.Length < 6)
+        if (PasswordPolicy.Error(request.Password) is string passwordError)
         {
-            return BadRequest(new { message = "A senha deve ter pelo menos 6 caracteres." });
+            return BadRequest(new { message = passwordError });
+        }
+
+        if (!await emails.AllowAsync(request.Email))
+        {
+            return StatusCode(StatusCodes.Status429TooManyRequests, new { message = EmailRateLimiter.TooManyMessage });
         }
 
         if (await users.FindByEmailAsync(request.Email, cancellationToken) is not null)
         {
-            return Conflict(new { message = "Este email já está cadastrado." });
+            return BadRequest(new { message = "Não foi possível criar a conta com esses dados." });
         }
 
         var user = await users.CreateAsync(request.Email.Trim(), request.Password, request.Name, cancellationToken);
@@ -48,6 +55,12 @@ public sealed class UsersController(UserStore users) : ControllerBase
     [Authorize]
     public async Task<ActionResult<UserResponse>> GetById(Guid id, CancellationToken cancellationToken)
     {
+        var currentId = CurrentUser.GetId(User);
+        if (currentId is null || currentId.Value != id)
+        {
+            return NotFound(new { message = "Usuário não encontrado." });
+        }
+
         var user = await users.FindByIdAsync(id, cancellationToken);
         if (user is null)
         {

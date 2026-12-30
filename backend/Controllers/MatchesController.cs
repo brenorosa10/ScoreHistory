@@ -360,9 +360,14 @@ public sealed class MatchesController(AppDbContext db) : ControllerBase
 
         foreach (var item in request.Matches ?? [])
         {
-            var exists = await db.Matches.AnyAsync(match => match.Id == item.Id, cancellationToken);
-            if (exists)
+            var existing = await db.Matches.FirstOrDefaultAsync(match => match.Id == item.Id, cancellationToken);
+            if (existing is not null)
             {
+                if (existing.UserId != userId)
+                {
+                    return NotFound(new { message = "Partida não encontrada." });
+                }
+
                 continue;
             }
 

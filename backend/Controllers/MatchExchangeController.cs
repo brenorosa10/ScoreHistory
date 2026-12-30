@@ -77,7 +77,7 @@ public sealed class MatchExchangeController(AppDbContext db) : ControllerBase
     }
 
     [HttpPost("import")]
-    [RequestSizeLimit(2_000_000)]
+    [RequestSizeLimit(5_000_000)]
     public async Task<ActionResult<ImportResponse>> Import(
         IFormFile? file,
         [FromQuery] bool commit = false,
@@ -92,6 +92,11 @@ public sealed class MatchExchangeController(AppDbContext db) : ControllerBase
         if (file is null || file.Length == 0)
         {
             return BadRequest(new { message = "Envie um arquivo CSV ou XLSX." });
+        }
+
+        if (file.Length > 5_000_000)
+        {
+            return BadRequest(new { message = "O arquivo passa de 5 MB." });
         }
 
         await using var buffer = new MemoryStream();

@@ -11,7 +11,7 @@ public sealed class UserStore(AppDbContext db)
 
     public Task<User?> FindByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
-        var normalized = email.Trim().ToLowerInvariant();
+        var normalized = NormalizeEmail(email);
         return db.Users.FirstOrDefaultAsync(
             user => user.Email.ToLower() == normalized,
             cancellationToken);
@@ -58,6 +58,7 @@ public sealed class UserStore(AppDbContext db)
     public async Task SetPasswordAsync(User user, string password, CancellationToken cancellationToken = default)
     {
         user.PasswordHash = _passwordHasher.HashPassword(user, password);
+        user.TokenVersion++;
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -69,7 +70,7 @@ public sealed class UserStore(AppDbContext db)
     {
         var user = new User
         {
-            Email = email.Trim(),
+            Email = NormalizeEmail(email),
             Name = string.IsNullOrWhiteSpace(name) ? null : name.Trim(),
             PasswordHash = string.Empty,
             Sports = Sports.Format([Sports.Tennis]),
@@ -82,14 +83,5 @@ public sealed class UserStore(AppDbContext db)
         return user;
     }
 
-    public async Task EnsureDemoUserAsync(CancellationToken cancellationToken = default)
-    {
-        const string demoEmail = "admin@scorehistory.local";
-        if (await FindByEmailAsync(demoEmail, cancellationToken) is not null)
-        {
-            return;
-        }
-
-        await CreateAsync(demoEmail, "Admin123!", "Admin", cancellationToken);
-    }
+    public static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 }

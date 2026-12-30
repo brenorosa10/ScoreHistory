@@ -21,7 +21,8 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options)
             new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
             new(JwtRegisteredClaimNames.Email, user.Email),
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new(ClaimTypes.Name, user.Name ?? user.Email)
+            new(ClaimTypes.Name, user.Name ?? user.Email),
+            new("tv", user.TokenVersion.ToString())
         };
 
         if (!string.IsNullOrWhiteSpace(user.Name))
