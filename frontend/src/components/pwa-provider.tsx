@@ -105,7 +105,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     <PwaInstallContext.Provider value={value}>
       {children}
       {updateReady ? (
-        <div className="fixed inset-x-0 bottom-24 z-50 mx-auto flex max-w-md items-center justify-between gap-3 px-4">
+        <div className="fixed inset-x-0 bottom-24 z-50 mx-auto flex max-w-lg items-center justify-between gap-3 px-4 md:bottom-6">
           <div className="flex flex-1 items-center justify-between gap-3 rounded-2xl border bg-card px-3 py-3 shadow-lg">
             <p className="text-sm font-medium">Nova versão disponível</p>
             <Button

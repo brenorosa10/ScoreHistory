@@ -99,7 +99,7 @@ export function EquipmentStatus() {
       <Link
         to="/gestao"
         search={{ aba: "financeiro" }}
-        className="flex items-center gap-3 rounded-2xl border bg-card p-3 shadow-xs active:bg-accent"
+        className="flex items-center gap-3 rounded-2xl border bg-card p-3 shadow-[var(--shadow-card)] active:bg-accent"
       >
         <span className="grid size-10 place-items-center rounded-xl bg-primary/12 text-primary">
           <Wallet className="size-5" />
@@ -143,7 +143,7 @@ function StatusTile({
       type="button"
       onClick={onOpen}
       aria-label={`${title}: ${changedAt ? `última troca ${formatRelativeDays(changedAt)}` : emptyLabel}. Troquei hoje`}
-      className="relative grid min-w-0 gap-2 overflow-hidden rounded-2xl border bg-card p-3 text-left shadow-xs transition-colors active:bg-accent"
+      className="relative grid min-w-0 gap-2 overflow-hidden rounded-2xl border bg-card p-3 text-left shadow-[var(--shadow-card)] transition-colors active:bg-accent"
     >
       <span
         aria-hidden

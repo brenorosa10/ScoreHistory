@@ -22,7 +22,7 @@ export function ChangePasswordForm() {
   });
 
   return (
-    <section className="grid gap-3 rounded-2xl border bg-card p-4 shadow-xs">
+    <section className="grid gap-3 rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)]">
       <div>
         <h2 className="text-sm font-semibold">Alterar senha</h2>
         <p className="text-xs text-muted-foreground">Informe a senha atual e escolha uma nova.</p>

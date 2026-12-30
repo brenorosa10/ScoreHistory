@@ -29,7 +29,7 @@ export function EditOpponentPage() {
     return (
       <>
         <PageHeader title="Editar adversário" back />
-        <div className="px-4 pt-4">
+        <div className="px-4 pt-4 md:px-8">
           <Skeleton className="h-80 rounded-2xl" />
         </div>
       </>
@@ -58,8 +58,8 @@ export function EditOpponentPage() {
   return (
     <>
       <PageHeader title="Editar adversário" description={opponent.name} back />
-      <main className="px-4 pt-4">
-        <div className="rounded-2xl border bg-card p-4 shadow-xs">
+      <main className="px-4 pt-4 md:px-8">
+        <div className="rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)]">
           <OpponentForm
             defaultValues={toFormValues(opponent)}
             ignoreId={opponent.id}

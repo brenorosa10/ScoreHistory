@@ -46,7 +46,7 @@ export function LoginPage() {
 
   return (
     <AuthShell
-      title="ScoreHistory"
+      title="Entrar"
       description="Acompanhe suas partidas, evolua a cada jogo."
       footer={
         <>

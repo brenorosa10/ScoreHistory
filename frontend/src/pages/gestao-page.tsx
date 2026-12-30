@@ -12,8 +12,8 @@ export function GestaoPage() {
   return (
     <>
       <PageHeader title="Gestão" description="Equipamento e custos do jogo" />
-      <main className="grid min-w-0 gap-4 px-4 pt-4 pb-6">
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+      <main className="grid min-w-0 gap-4 px-4 pt-4 pb-6 md:px-8">
+        <div className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1">
           <TabButton
             active={tab === "equipamentos"}
             onClick={() => void navigate({ search: { aba: "equipamentos" } })}
@@ -47,8 +47,8 @@ function TabButton({
       type="button"
       onClick={onClick}
       className={cn(
-        "rounded-lg px-2 py-2 text-sm font-medium",
-        active ? "bg-card text-foreground shadow-xs" : "text-muted-foreground",
+        "rounded-xl px-2 py-2.5 text-sm font-semibold transition-colors",
+        active ? "bg-card text-foreground shadow-[var(--shadow-card)]" : "text-muted-foreground",
       )}
     >
       {children}

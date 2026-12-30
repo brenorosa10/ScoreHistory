@@ -39,7 +39,7 @@ export function EditMatchPage() {
     return (
       <>
         <PageHeader title="Editar partida" back />
-        <div className="grid gap-4 px-4 pt-4">
+        <div className="grid gap-4 px-4 pt-4 md:px-8">
           <Skeleton className="h-80 rounded-2xl" />
           <Skeleton className="h-40 rounded-2xl" />
         </div>

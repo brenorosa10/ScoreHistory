@@ -35,11 +35,11 @@ export function OptionGroup({
             name={name}
             onClick={() => onChange(option.value)}
             className={cn(
-              "h-11 rounded-xl border px-4 text-sm font-medium transition-colors outline-none",
+              "h-12 rounded-2xl border px-4 text-sm font-semibold transition-[transform,background-color,color,border-color] outline-none active:scale-[0.98]",
               "focus-visible:ring-[3px] focus-visible:ring-ring/50",
               selected
-                ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                : "border-input bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                ? "border-primary bg-primary text-primary-foreground shadow-[var(--shadow-card)]"
+                : "border-input bg-card text-muted-foreground hover:bg-accent hover:text-accent-foreground",
             )}
           >
             {option.label}
@@ -58,14 +58,14 @@ type ResultToggleProps = {
 /** Win/draw/loss switch with color feedback, the most frequent choice in the match form. */
 export function ResultToggle({ value, onChange }: ResultToggleProps) {
   return (
-    <div role="radiogroup" className="grid grid-cols-3 gap-2 rounded-xl bg-muted p-1">
+    <div role="radiogroup" aria-label="Resultado" className="grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1">
       <button
         type="button"
         role="radio"
         aria-checked={value === "true"}
         onClick={() => onChange("true")}
         className={cn(
-          "h-10 rounded-lg text-sm font-semibold transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          "h-12 rounded-xl text-sm font-semibold transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
           value === "true" ? "bg-success text-success-foreground shadow-sm" : "text-muted-foreground",
         )}
       >
@@ -77,7 +77,7 @@ export function ResultToggle({ value, onChange }: ResultToggleProps) {
         aria-checked={value === "draw"}
         onClick={() => onChange("draw")}
         className={cn(
-          "h-10 rounded-lg text-sm font-semibold transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          "h-12 rounded-xl text-sm font-semibold transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
           value === "draw" ? "bg-warning text-warning-foreground shadow-sm" : "text-muted-foreground",
         )}
       >
@@ -89,7 +89,7 @@ export function ResultToggle({ value, onChange }: ResultToggleProps) {
         aria-checked={value === "false"}
         onClick={() => onChange("false")}
         className={cn(
-          "h-10 rounded-lg text-sm font-semibold transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          "h-12 rounded-xl text-sm font-semibold transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
           value === "false" ? "bg-destructive text-destructive-foreground shadow-sm" : "text-muted-foreground",
         )}
       >

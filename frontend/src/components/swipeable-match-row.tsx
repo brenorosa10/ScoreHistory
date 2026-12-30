@@ -146,7 +146,7 @@ export function SwipeableMatchRow({
           to="/partidas/$matchId"
           params={{ matchId: match.id }}
           draggable={false}
-          className="flex items-center gap-3 rounded-2xl border bg-card p-3 shadow-xs transition-colors active:bg-accent"
+          className="flex items-center gap-3 rounded-2xl border bg-card p-3.5 shadow-[var(--shadow-card)] transition-colors active:bg-accent"
           onClick={(event) => {
             if (skipClick.current || revealed || offsetRef.current < -8) {
               event.preventDefault();

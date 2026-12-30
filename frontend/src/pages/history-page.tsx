@@ -99,9 +99,9 @@ export function HistoryPage() {
 
   return (
     <>
-      <PageHeader title="Histórico" description="Resultados e aproveitamento" back />
+      <PageHeader title="Partidas" description="Resultados e aproveitamento" />
 
-      <main className="grid gap-6 px-4 pt-4">
+      <main className="grid gap-6 px-4 pt-4 md:px-8">
         {isPending && !summary ? (
           <LoadingState />
         ) : empty ? (
@@ -117,7 +117,7 @@ export function HistoryPage() {
           />
         ) : (
           <>
-            <section className="rounded-2xl bg-primary p-5 text-primary-foreground">
+            <section className="rounded-3xl bg-primary p-5 text-primary-foreground shadow-[var(--shadow-card)]">
               <div className="flex items-center gap-5">
                 <WinRateRing
                   value={winRatePercent(summary?.wins ?? 0, summary?.losses ?? 0)}
@@ -164,7 +164,7 @@ export function HistoryPage() {
             <section className="grid gap-3">
               <div className="flex items-center justify-between gap-3">
                 <SectionTitle>Partidas</SectionTitle>
-                <div className="flex flex-wrap justify-end gap-1 rounded-full bg-muted p-1">
+                <div className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-muted p-1">
                   {filters.map((item) => (
                     <button
                       key={item.value}
@@ -174,7 +174,7 @@ export function HistoryPage() {
                       className={cn(
                         "rounded-full px-3 py-1 text-xs font-medium transition-colors",
                         filtro === item.value
-                          ? "bg-background text-foreground shadow-xs"
+                          ? "bg-background text-foreground shadow-[var(--shadow-card)]"
                           : "text-muted-foreground",
                       )}
                     >
@@ -241,7 +241,7 @@ export function HistoryPage() {
       />
 
       {undo ? (
-        <div className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-foreground px-4 py-3 text-sm text-background shadow-lg">
+        <div className="fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-lg items-center justify-between gap-3 rounded-2xl bg-foreground px-4 py-3 text-sm text-background shadow-lg md:bottom-6">
           <span>Partida excluída</span>
           <button
             type="button"

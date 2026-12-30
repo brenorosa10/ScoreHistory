@@ -19,8 +19,8 @@ export function ChampionsPage() {
   return (
     <>
       <PageHeader title="Quadro de campeões" back />
-      <main className="grid gap-3 px-4 pt-4 pb-8">
-        <header className="rounded-2xl bg-primary p-4 text-primary-foreground">
+      <main className="grid gap-3 px-4 pt-4 md:px-8 pb-8">
+        <header className="rounded-3xl bg-primary p-5 text-primary-foreground shadow-[var(--shadow-card)]">
           <p className="text-xs font-semibold tracking-wide uppercase opacity-80">Etapa</p>
           <h2 className="text-2xl font-bold break-words">{data?.name ?? "Carregando…"}</h2>
         </header>

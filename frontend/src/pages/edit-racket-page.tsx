@@ -30,7 +30,7 @@ export function EditRacketPage() {
     return (
       <>
         <PageHeader title="Editar raquete" back />
-        <div className="grid gap-4 px-4 pt-4">
+        <div className="grid gap-4 px-4 pt-4 md:px-8">
           <Skeleton className="h-72 rounded-2xl" />
           <Skeleton className="h-56 rounded-2xl" />
         </div>
@@ -58,7 +58,7 @@ export function EditRacketPage() {
   return (
     <>
       <PageHeader title="Editar raquete" description={racket.name} back />
-      <main className="px-4 pt-4 pb-6">
+      <main className="px-4 pt-4 md:px-8 pb-6">
         <RacketForm
           defaultValues={toFormValues(racket)}
           defaultServices={racket.services}

@@ -43,7 +43,7 @@ export function RacketPreview({
   };
 
   return (
-    <section className="grid min-w-0 gap-3 overflow-hidden rounded-2xl border bg-card p-4 shadow-xs">
+    <section className="grid min-w-0 gap-3 overflow-hidden rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)]">
       <div className="min-w-0">
         <h2 className="text-sm font-semibold">Cores</h2>
         <p className="text-xs text-muted-foreground">A prévia atualiza na hora.</p>
@@ -225,7 +225,7 @@ function ColorSlotPicker({
               aria-checked={selected}
               aria-label={`${slotLabel(slot)} ${swatch}`}
               className={cn(
-                "grid size-8 place-items-center rounded-full border shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60",
+                "grid size-8 place-items-center rounded-full border shadow-[var(--shadow-card)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60",
                 selected ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : "border-border",
               )}
               style={{ backgroundColor: swatch }}

@@ -177,7 +177,7 @@ export function RacketForm({
         });
       })}
     >
-      <section className="grid gap-4 rounded-2xl border bg-card p-4 shadow-xs">
+      <section className="grid gap-4 rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)]">
         <SectionHeader
           icon={<Settings2 className="size-4" />}
           title="Configuração"
@@ -277,7 +277,7 @@ export function RacketForm({
         onGripColorChange={(color) => setValue("gripColor", color)}
       />
 
-      <section className="grid gap-4 rounded-2xl border bg-card p-4 shadow-xs">
+      <section className="grid gap-4 rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)]">
         <SectionHeader
           icon={<History className="size-4" />}
           title="Histórico de trocas"

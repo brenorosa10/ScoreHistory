@@ -79,7 +79,7 @@ export function OpponentPicker({
     <>
       <div
         className={cn(
-          "flex w-full items-center gap-1 rounded-xl border border-input bg-background p-1.5 shadow-xs",
+          "flex w-full items-center gap-1 rounded-xl border border-input bg-background p-1.5 shadow-[var(--shadow-card)]",
           invalid && "border-destructive ring-[3px] ring-destructive/20",
         )}
       >

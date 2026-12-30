@@ -4,6 +4,7 @@ import { useState } from "react";
 import { PageHeader } from "@/components/page-header";
 import { WinRateChart } from "@/components/win-rate-chart";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -47,8 +48,8 @@ export function StatsPage() {
   return (
     <>
       <PageHeader title="Estatísticas" description="Aproveitamento" back />
-      <main className="grid gap-5 px-4 pt-4">
-        <section className="grid gap-3 rounded-2xl border bg-card p-4 shadow-xs">
+      <main className="grid gap-5 px-4 pt-4 md:px-8">
+        <section className="grid gap-3 rounded-3xl border bg-card p-4 shadow-[var(--shadow-card)]">
           <Field label="Período" htmlFor="periodo">
             <NativeSelect
               id="periodo"
@@ -100,7 +101,16 @@ export function StatsPage() {
           </Field>
         </section>
 
-        {isPending ? <p className="text-sm text-muted-foreground">Carregando…</p> : null}
+        {isPending ? (
+          <div className="grid gap-3">
+            <div className="grid grid-cols-3 gap-2">
+              <Skeleton className="h-20 rounded-2xl" />
+              <Skeleton className="h-20 rounded-2xl" />
+              <Skeleton className="h-20 rounded-2xl" />
+            </div>
+            <Skeleton className="h-48 rounded-3xl" />
+          </div>
+        ) : null}
         {isError ? <p className="text-sm text-destructive">Não foi possível carregar as estatísticas.</p> : null}
         {data ? (
           <>
@@ -109,7 +119,7 @@ export function StatsPage() {
               <SummaryCard label="Derrotas" value={data.losses} tone="destructive" />
               <SummaryCard label="Empates" value={data.draws} tone="warning" />
             </section>
-            <section className="grid gap-3 rounded-2xl border bg-card p-4 shadow-xs">
+            <section className="grid gap-3 rounded-3xl border bg-card p-4 shadow-[var(--shadow-card)]">
               <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Aproveitamento</p>
               <p className={cn("text-4xl font-bold tabular-nums", winRateClass(data.winRate, data.played))}>
                 {data.winRate}%
@@ -205,7 +215,7 @@ function RecordList({
           <Link
             to="/adversarios/$opponentId"
             params={{ opponentId: item.opponentId }}
-            className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border bg-card px-3 py-2 text-sm"
+            className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border bg-card px-3 py-3 text-sm shadow-[var(--shadow-card)]"
           >
             <span className="min-w-0 flex-1 truncate font-medium">{item.name}</span>
             <span className={cn("shrink-0 font-semibold tabular-nums", tone === "success" ? "text-success" : "text-destructive")}>

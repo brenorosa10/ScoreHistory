@@ -55,7 +55,7 @@ export function NewTournamentPage() {
     <>
       <PageHeader title="Novo torneio" back />
       <form
-        className="grid gap-4 px-4 pt-4 pb-8"
+        className="grid gap-4 px-4 pt-4 md:px-8 pb-8"
         onSubmit={(event) => {
           event.preventDefault();
           mutation.mutate();

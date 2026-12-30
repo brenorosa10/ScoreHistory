@@ -24,8 +24,8 @@ export function PublicTournamentPage() {
   const data = board.data;
   const current = data?.categories.find((item) => item.name === category) ?? data?.categories[0];
   return (
-    <main className="mx-auto grid min-h-svh w-full max-w-md gap-4 bg-background px-4 py-6 text-foreground">
-      <header className="rounded-2xl bg-primary p-4 text-primary-foreground">
+    <main className="mx-auto grid min-h-svh w-full max-w-3xl content-start gap-4 bg-background px-4 py-6 text-foreground md:px-8">
+      <header className="rounded-3xl bg-primary p-5 text-primary-foreground shadow-[var(--shadow-card)]">
         <p className="text-xs font-semibold tracking-wide uppercase opacity-80">Quadro público</p>
         <h1 className="text-2xl font-bold break-words">{data?.name ?? (board.isPending ? "Carregando…" : "Etapa")}</h1>
       </header>
