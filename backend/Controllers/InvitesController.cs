@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using ScoreHistory.Api.Auth;
 using ScoreHistory.Api.Data;
@@ -19,6 +20,7 @@ public sealed class InvitesController(AppDbContext db) : ControllerBase
     public sealed record AcceptRequest(bool ImportMatches);
 
     [HttpGet("{token}")]
+    [EnableRateLimiting("sensitive")]
     public async Task<ActionResult<InvitePreview>> Preview(string token, CancellationToken cancellationToken)
     {
         var invite = await Find(token, cancellationToken);
@@ -34,6 +36,7 @@ public sealed class InvitesController(AppDbContext db) : ControllerBase
     }
 
     [HttpPost("{token}/accept")]
+    [EnableRateLimiting("sensitive")]
     public async Task<IActionResult> Accept(string token, [FromBody] AcceptRequest request, CancellationToken cancellationToken)
     {
         var userId = CurrentUser.GetId(User);
@@ -111,5 +114,5 @@ public sealed class InvitesController(AppDbContext db) : ControllerBase
         return await db.OpponentInvites.FirstOrDefaultAsync(item => item.TokenHash == hash, cancellationToken);
     }
 
-    private static string Display(User user) => string.IsNullOrWhiteSpace(user.Name) ? user.Email : user.Name;
+    private static string Display(User user) => string.IsNullOrWhiteSpace(user.Name) ? "Jogador" : user.Name;
 }

@@ -257,7 +257,12 @@ public sealed class TournamentEditController(AppDbContext db) : ControllerBase
         }
 
         db.TournamentParticipants.Remove(participant);
-        var category = await db.TournamentCategories.FirstAsync(item => item.Id == categoryId, cancellationToken);
+        var category = await db.TournamentCategories.FirstOrDefaultAsync(item => item.Id == categoryId && item.TournamentId == id, cancellationToken);
+        if (category is null)
+        {
+            return NotFound(new { message = "Categoria não encontrada." });
+        }
+
         var players = await db.TournamentParticipants.Where(item => item.CategoryId == categoryId && item.Id != participantId).OrderBy(item => item.Seed).ToListAsync(cancellationToken);
         for (var i = 0; i < players.Count; i++)
         {
@@ -277,6 +282,12 @@ public sealed class TournamentEditController(AppDbContext db) : ControllerBase
             return NotFound(new { message = "Torneio não encontrado." });
         }
 
+        var category = await db.TournamentCategories.FirstOrDefaultAsync(item => item.Id == categoryId && item.TournamentId == id, cancellationToken);
+        if (category is null)
+        {
+            return NotFound(new { message = "Categoria não encontrada." });
+        }
+
         var matches = await CategoryMatches(id, categoryId, cancellationToken);
         if (Started(matches))
         {
@@ -293,7 +304,6 @@ public sealed class TournamentEditController(AppDbContext db) : ControllerBase
             }
         }
 
-        var category = await db.TournamentCategories.FirstAsync(item => item.Id == categoryId, cancellationToken);
         await Regenerate(id, category, cancellationToken, players.OrderBy(item => item.Seed).ToList());
         await db.SaveChangesAsync(cancellationToken);
         return Ok(new { ok = true });

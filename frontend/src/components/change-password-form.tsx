@@ -41,7 +41,7 @@ export function ChangePasswordForm() {
             autoComplete="new-password"
             {...register("newPassword", {
               required: "Informe a nova senha.",
-              minLength: { value: 6, message: "Mínimo de 6 caracteres." },
+              minLength: { value: 8, message: "A senha deve ter pelo menos 8 caracteres." },
             })}
           />
         </Field>

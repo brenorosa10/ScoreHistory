@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using ScoreHistory.Api.Auth;
 using ScoreHistory.Api.Data;
@@ -23,18 +24,28 @@ public sealed class StageController(AppDbContext db) : ControllerBase
             return NotFound();
         }
 
-        tournament.PublicToken = tournament.PublicToken is null
-            ? Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12)).ToLowerInvariant()
-            : null;
+        string? raw = null;
+        if (tournament.PublicToken is null)
+        {
+            raw = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
+            tournament.PublicToken = TokenHash.Sha256(raw);
+        }
+        else
+        {
+            tournament.PublicToken = null;
+        }
+
         await db.SaveChangesAsync(cancellationToken);
-        return Ok(new { token = tournament.PublicToken });
+        return Ok(new { token = raw });
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting("sensitive")]
     [HttpGet("api/public/tournaments/{token}")]
     public async Task<IActionResult> Public(string token, CancellationToken cancellationToken)
     {
-        var tournament = await db.Tournaments.FirstOrDefaultAsync(item => item.PublicToken == token, cancellationToken);
+        var hash = TokenHash.Sha256(token);
+        var tournament = await db.Tournaments.FirstOrDefaultAsync(item => item.PublicToken == hash, cancellationToken);
         if (tournament is null)
         {
             return NotFound(new { message = "Link público indisponível." });
@@ -381,11 +392,23 @@ public sealed class StageController(AppDbContext db) : ControllerBase
             return new StageSheets.Book(request.Name ?? "", [], ["Arquivo inválido."]);
         }
 
+        if (bytes.Length > 5_000_000)
+        {
+            return new StageSheets.Book(request.Name ?? "", [], ["O arquivo passa de 5 MB."]);
+        }
+
         var known = userId is null
             ? new List<string>()
             : await db.TournamentPeople.Where(item => item.UserId == userId).Select(item => item.Name).ToListAsync(cancellationToken);
-        var sheets = MatchExchange.ReadWorkbook(bytes).Select(item => new StageSheets.Sheet(item.Name, item.Rows)).ToList();
-        return StageSheets.Parse(sheets, known);
+        try
+        {
+            var sheets = MatchExchange.ReadWorkbook(bytes).Select(item => new StageSheets.Sheet(item.Name, item.Rows)).ToList();
+            return StageSheets.Parse(sheets, known);
+        }
+        catch (Exception)
+        {
+            return new StageSheets.Book(request.Name ?? "", [], ["Não foi possível ler a planilha."]);
+        }
     }
 
     private static object PreviewOf(StageSheets.Book book) => new

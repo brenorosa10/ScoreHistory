@@ -105,7 +105,7 @@ public static class MatchExchange
                 var cells = rows[r];
                 for (var c = 0; c < cells.Length; c++)
                 {
-                    var id = Share(cells[c] ?? "");
+                    var id = Share(Neutralize(cells[c]));
                     sheet.Append($"""<c r="{ColumnName(c)}{r + 1}" t="s"><v>{id}</v></c>""");
                 }
 
@@ -176,8 +176,14 @@ public static class MatchExchange
 
     public static IReadOnlyList<(string Name, IReadOnlyList<string[]> Rows)> ReadWorkbook(byte[] bytes)
     {
+        if (!IsZip(bytes))
+        {
+            throw new InvalidDataException("O arquivo não é um XLSX válido.");
+        }
+
         using var stream = new MemoryStream(bytes);
         using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
+        GuardArchive(zip);
         var shared = ReadSharedStrings(zip.GetEntry("xl/sharedStrings.xml"));
         var names = ReadSheetNames(zip);
         var tables = new List<(string Name, IReadOnlyList<string[]> Rows)>();
@@ -199,6 +205,11 @@ public static class MatchExchange
     {
         if (fileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
         {
+            if (!IsZip(bytes))
+            {
+                throw new InvalidDataException("O arquivo não é um XLSX válido.");
+            }
+
             return ReadXlsx(bytes);
         }
 
@@ -503,6 +514,7 @@ public static class MatchExchange
     {
         using var stream = new MemoryStream(bytes);
         using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
+        GuardArchive(zip);
         var shared = ReadSharedStrings(zip.GetEntry("xl/sharedStrings.xml"));
         var sheet = zip.GetEntry("xl/worksheets/sheet1.xml")
             ?? zip.Entries.FirstOrDefault(entry => entry.FullName.StartsWith("xl/worksheets/sheet", StringComparison.OrdinalIgnoreCase));
@@ -517,6 +529,11 @@ public static class MatchExchange
         var rows = new List<string[]>();
         foreach (var row in document.Descendants(ns + "row"))
         {
+            if (rows.Count >= 5000)
+            {
+                throw new InvalidDataException("A planilha tem linhas demais.");
+            }
+
             var cells = new List<string>();
             var cursor = 0;
             foreach (var cell in row.Elements(ns + "c"))
@@ -542,6 +559,11 @@ public static class MatchExchange
                 var type = cell.Attribute("t")?.Value;
                 var value = cell.Element(ns + "v")?.Value ?? "";
                 cells.Add(type == "s" && int.TryParse(value, out var id) && id >= 0 && id < shared.Count ? shared[id] : value);
+                if (cells.Count > 40)
+                {
+                    throw new InvalidDataException("A planilha tem colunas demais.");
+                }
+
                 cursor = cells.Count;
             }
 
@@ -635,9 +657,52 @@ public static class MatchExchange
     private static string? EmptyToNull(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private static string Csv(string? value)
+    public static string Neutralize(string? value)
     {
         var text = value ?? "";
+        if (text.Length > 0 && text[0] is '=' or '+' or '-' or '@')
+        {
+            return "'" + text;
+        }
+
+        return text;
+    }
+
+    private static bool IsZip(byte[] bytes) =>
+        bytes.Length >= 4 && bytes[0] == 0x50 && bytes[1] == 0x4B && bytes[2] == 0x03 && bytes[3] == 0x04;
+
+    private static void GuardArchive(ZipArchive zip)
+    {
+        if (zip.Entries.Count > 40)
+        {
+            throw new InvalidDataException("A planilha tem partes demais.");
+        }
+
+        long uncompressed = 0;
+        var sheets = 0;
+        foreach (var entry in zip.Entries)
+        {
+            uncompressed += entry.Length;
+            if (uncompressed > 20_000_000)
+            {
+                throw new InvalidDataException("A planilha descompactada é grande demais.");
+            }
+
+            if (entry.FullName.StartsWith("xl/worksheets/sheet", StringComparison.OrdinalIgnoreCase))
+            {
+                sheets++;
+            }
+        }
+
+        if (sheets > 8)
+        {
+            throw new InvalidDataException("A planilha tem abas demais.");
+        }
+    }
+
+    private static string Csv(string? value)
+    {
+        var text = Neutralize(value);
         if (text.Contains('"') || text.Contains(',') || text.Contains('\n'))
         {
             return "\"" + text.Replace("\"", "\"\"") + "\"";

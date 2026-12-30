@@ -1,6 +1,6 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import {
-  clearToken,
+  clearSession,
   createUser,
   getDashboardHeadToHead,
   getDashboardHeadToHeadByOpponent,
@@ -50,7 +50,7 @@ export const meQueryOptions = () =>
       try {
         return await me(token);
       } catch {
-        clearToken();
+        await clearSession();
         return null;
       }
     },

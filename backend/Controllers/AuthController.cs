@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using ScoreHistory.Api.Auth;
 using ScoreHistory.Api.Data;
@@ -17,6 +18,7 @@ public sealed class AuthController(
     AppDbContext db,
     IEmailSender email,
     ForgotPasswordLimiter limiter,
+    EmailRateLimiter emails,
     IConfiguration configuration,
     ILogger<AuthController> logger) : ControllerBase
 {
@@ -37,10 +39,16 @@ public sealed class AuthController(
 
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting("sensitive")]
     public async Task<ActionResult<AuthResponse>> Login(
         [FromBody] LoginRequest request,
         CancellationToken cancellationToken)
     {
+        if (!await emails.AllowAsync(request.Email))
+        {
+            return StatusCode(StatusCodes.Status429TooManyRequests, new { message = EmailRateLimiter.TooManyMessage });
+        }
+
         var user = await users.FindByEmailAsync(request.Email, cancellationToken);
         if (user is null || !users.VerifyPassword(user, request.Password))
         {
@@ -71,6 +79,7 @@ public sealed class AuthController(
 
     [HttpPost("forgot-password")]
     [AllowAnonymous]
+    [EnableRateLimiting("sensitive")]
     public async Task<IActionResult> ForgotPassword(
         [FromBody] ForgotPasswordRequest request,
         CancellationToken cancellationToken)
@@ -85,6 +94,11 @@ public sealed class AuthController(
         }
 
         var emailAddress = request.Email?.Trim() ?? "";
+        if (emailAddress.Length > 0 && !await emails.AllowAsync(emailAddress))
+        {
+            return StatusCode(StatusCodes.Status429TooManyRequests, new { message = EmailRateLimiter.TooManyMessage });
+        }
+
         if (emailAddress.Length > 0)
         {
             var user = await users.FindByEmailAsync(emailAddress, cancellationToken);
@@ -99,6 +113,7 @@ public sealed class AuthController(
 
     [HttpPost("reset-password")]
     [AllowAnonymous]
+    [EnableRateLimiting("sensitive")]
     public async Task<IActionResult> ResetPassword(
         [FromBody] ResetPasswordRequest request,
         CancellationToken cancellationToken)
@@ -108,9 +123,9 @@ public sealed class AuthController(
             return BadRequest(new { message = "Informe o token e a nova senha." });
         }
 
-        if (request.NewPassword.Length < 6)
+        if (PasswordPolicy.Error(request.NewPassword) is string resetError)
         {
-            return BadRequest(new { message = "A senha deve ter pelo menos 6 caracteres." });
+            return BadRequest(new { message = resetError });
         }
 
         var hash = TokenHash.Sha256(request.Token.Trim());
@@ -127,7 +142,7 @@ public sealed class AuthController(
             return BadRequest(new { message = "Link inválido ou expirado." });
         }
 
-        stored.UsedAtUtc = DateTime.UtcNow;
+        await InvalidateResetTokensAsync(user.Id, cancellationToken);
         await users.SetPasswordAsync(user, request.NewPassword, cancellationToken);
         return Ok(new { message = "Senha atualizada. Você já pode entrar." });
     }
@@ -149,9 +164,9 @@ public sealed class AuthController(
             return BadRequest(new { message = "Informe a senha atual e a nova senha." });
         }
 
-        if (request.NewPassword.Length < 6)
+        if (PasswordPolicy.Error(request.NewPassword) is string changeError)
         {
-            return BadRequest(new { message = "A nova senha deve ter pelo menos 6 caracteres." });
+            return BadRequest(new { message = changeError });
         }
 
         var user = await users.FindByIdAsync(userId.Value, cancellationToken);
@@ -160,12 +175,33 @@ public sealed class AuthController(
             return BadRequest(new { message = "Senha atual incorreta." });
         }
 
+        await InvalidateResetTokensAsync(user.Id, cancellationToken);
         await users.SetPasswordAsync(user, request.NewPassword, cancellationToken);
-        return Ok(new { message = "Senha alterada." });
+        var refreshed = await users.FindByIdAsync(user.Id, cancellationToken) ?? user;
+        var issued = IssueToken(refreshed);
+        return Ok(new { message = "Senha alterada.", accessToken = issued.AccessToken, expiresAtUtc = issued.ExpiresAtUtc });
+    }
+
+    private async Task InvalidateResetTokensAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var open = await db.PasswordResetTokens
+            .Where(item => item.UserId == userId && item.UsedAtUtc == null)
+            .ToListAsync(cancellationToken);
+        var now = DateTime.UtcNow;
+        foreach (var item in open)
+        {
+            item.UsedAtUtc = now;
+        }
+
+        if (open.Count > 0)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
     }
 
     private async Task IssueResetAsync(User user, CancellationToken cancellationToken)
     {
+        await InvalidateResetTokensAsync(user.Id, cancellationToken);
         var raw = TokenHash.NewToken();
         db.PasswordResetTokens.Add(new PasswordResetToken
         {

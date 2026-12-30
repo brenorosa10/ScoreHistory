@@ -9,7 +9,7 @@ import { InstallAppButton } from "@/components/install-app-button";
 import { SportMultiSelect } from "@/components/sport-multi-select";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { clearToken, updateMySports } from "@/lib/api";
+import { clearSession, updateMySports } from "@/lib/api";
 import { sportsOrTennis, type PlayerSport } from "@/lib/player-sports";
 import { toInitials } from "@/lib/format";
 import { drawCount, WIN_RATE_HINT, winRatePercent } from "@/lib/record";
@@ -54,7 +54,8 @@ export function ProfilePage() {
   const winRate = winRatePercent(wins, losses);
 
   async function signOut() {
-    clearToken();
+    await clearSession();
+    queryClient.clear();
     queryClient.setQueryData(meQueryKey, null);
     await queryClient.invalidateQueries({ queryKey: meQueryKey });
     await navigate({ to: "/login", replace: true });

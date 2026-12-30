@@ -25,7 +25,7 @@ export function ResetPasswordPage() {
   return (
     <AuthShell
       title="Nova senha"
-      description="Escolha uma senha com pelo menos 6 caracteres."
+      description="Escolha uma senha com pelo menos 8 caracteres."
       footer={
         <Link to="/login" className="font-medium text-foreground underline-offset-4 hover:underline">
           Voltar ao login
@@ -39,7 +39,7 @@ export function ResetPasswordPage() {
               id="new-password"
               autoComplete="new-password"
               aria-invalid={errors.password ? true : undefined}
-              {...register("password", { required: "Informe a nova senha.", minLength: { value: 6, message: "Mínimo de 6 caracteres." } })}
+              {...register("password", { required: "Informe a nova senha.", minLength: { value: 8, message: "A senha deve ter pelo menos 8 caracteres." } })}
             />
           </Field>
           <Field label="Confirmar senha" htmlFor="confirm-password" error={errors.confirm?.message}>
