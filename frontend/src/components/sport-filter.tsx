@@ -39,8 +39,8 @@ function FilterChip({
       aria-checked={selected}
       onClick={onClick}
       className={cn(
-        "h-9 rounded-full border px-3 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-        selected ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground",
+        "h-10 rounded-full border px-3.5 text-sm font-semibold outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        selected ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card text-muted-foreground",
       )}
     >
       {label}

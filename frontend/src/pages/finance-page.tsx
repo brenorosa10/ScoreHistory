@@ -88,8 +88,8 @@ export function FinancePage() {
           </Button>
         }
       />
-      <main className="grid gap-4 px-4 pt-4 pb-6">
-        <section className="grid gap-3 rounded-2xl border bg-card p-4 shadow-xs">
+      <main className="grid gap-4 px-4 pt-4 md:px-8 pb-6">
+        <section className="grid gap-3 rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)]">
           <div className="flex items-center justify-between gap-2">
             <Button variant="outline" size="icon-sm" aria-label="Mês anterior" onClick={() => setMonth((value) => shiftMonth(value, -1))}>
               <ChevronLeft />
@@ -141,7 +141,7 @@ export function FinancePage() {
           </p>
         ) : null}
 
-        <section className="grid gap-3 rounded-2xl border bg-card p-4 shadow-xs">
+        <section className="grid gap-3 rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)]">
           <h2 className="text-sm font-semibold">Por categoria</h2>
           {parts.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nenhum gasto neste mês.</p>
@@ -165,7 +165,7 @@ export function FinancePage() {
           )}
         </section>
 
-        <section className="grid gap-3 rounded-2xl border bg-card p-4 shadow-xs">
+        <section className="grid gap-3 rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)]">
           <h2 className="text-sm font-semibold">Últimos 6 meses</h2>
           <div className="flex h-28 items-end gap-2">
             {series.map((item) => {

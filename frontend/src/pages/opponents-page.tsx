@@ -82,7 +82,7 @@ export function OpponentsPage() {
         }
       />
 
-      <main className="grid gap-3 px-4 pt-4">
+      <main className="grid gap-3 px-4 pt-4 md:px-8">
         <SportFilter
           sports={sportsOrTennis(user?.sports)}
           value={esporte}
@@ -142,7 +142,7 @@ export function OpponentsPage() {
                   role="link"
                   tabIndex={0}
                   aria-label={`Ver confrontos contra ${opponent.name}`}
-                  className="grid min-w-0 cursor-pointer gap-3 overflow-hidden rounded-2xl border bg-card p-4 shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  className="grid min-w-0 cursor-pointer gap-3 overflow-hidden rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                   onClick={() =>
                     void navigate({
                       to: "/adversarios/$opponentId",

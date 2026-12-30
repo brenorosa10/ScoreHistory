@@ -64,9 +64,9 @@ export function ProfilePage() {
     <>
       <PageHeader title="Perfil" description="Sua conta e preferências" />
 
-      <main className="grid min-w-0 gap-5 px-4 pt-4 pb-6">
+      <main className="grid min-w-0 gap-5 px-4 pt-4 pb-6 md:px-8">
         {isPending ? (
-          <section className="grid gap-4 rounded-2xl border bg-card p-5 shadow-xs">
+          <section className="grid gap-4 rounded-2xl border bg-card p-5 shadow-[var(--shadow-card)]">
             <div className="flex items-center gap-4">
               <Skeleton className="size-16 rounded-2xl" />
               <div className="grid flex-1 gap-2">
@@ -81,7 +81,7 @@ export function ProfilePage() {
             </div>
           </section>
         ) : (
-          <section className="relative overflow-hidden rounded-2xl border bg-card shadow-xs">
+          <section className="relative overflow-hidden rounded-2xl border bg-card shadow-[var(--shadow-card)]">
             <div className="h-20 bg-gradient-to-br from-primary via-primary/85 to-brand/70" />
             <div className="-mt-9 grid gap-4 px-4 pb-4">
               <div className="flex items-end gap-3">
@@ -111,7 +111,7 @@ export function ProfilePage() {
           </section>
         )}
 
-        <section className="grid gap-3 rounded-2xl border bg-card p-4 shadow-xs">
+        <section className="grid gap-3 rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)]">
           <div>
             <h2 className="text-sm font-semibold">Esportes que eu jogo</h2>
             <p className="text-xs text-muted-foreground">Escolha pelo menos um. Partidas e adversários usam essa lista.</p>

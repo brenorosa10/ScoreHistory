@@ -10,7 +10,7 @@ export function CircuitPage() {
   return (
     <>
       <PageHeader title={data?.name ?? "Circuito"} back />
-      <main className="grid gap-4 px-4 pt-4 pb-8">
+      <main className="grid gap-4 px-4 pt-4 md:px-8 pb-8">
         {circuit.isPending ? <p className="text-sm text-muted-foreground">Carregando…</p> : null}
         {data && data.etapas.length === 0 ? <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">Este circuito ainda não tem etapas.</p> : null}
         <div className="flex gap-2 overflow-x-auto">

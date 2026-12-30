@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { OpponentPicker } from "@/components/opponent-picker";
 import { ScoreBuilder } from "@/components/score-builder";
@@ -95,6 +95,14 @@ export function MatchForm({
   extra,
 }: MatchFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
+  const effortFilled = Boolean(
+    defaultValues?.durationHours ||
+      defaultValues?.durationMinutes ||
+      defaultValues?.distanceKm ||
+      defaultValues?.calories ||
+      defaultValues?.avgHeartRate,
+  );
+  const [moreOpen, setMoreOpen] = useState(effortFilled);
   const {
     register,
     control,
@@ -189,7 +197,7 @@ export function MatchForm({
     <form
       ref={formRef}
       noValidate
-      className="grid gap-4 px-4 pt-4"
+      className="grid gap-4 px-4 pt-4 pb-6 md:px-8"
       onSubmit={handleSubmit(
         (values) => {
           const message = scoreFieldError(values.sets);
@@ -204,18 +212,22 @@ export function MatchForm({
           const calories = parseOptionalInt(values.calories, 20000);
           const avgHeartRate = parseOptionalInt(values.avgHeartRate, 250, 30);
           if (hours === "invalid" || minutes === "invalid" || ((hours ?? 0) * 60 + (minutes ?? 0)) > 24 * 60) {
+            setMoreOpen(true);
             setError("durationHours", { type: "validate", message: "Duração inválida." });
             return;
           }
           if (distance === "invalid") {
+            setMoreOpen(true);
             setError("distanceKm", { type: "validate", message: "Quilometragem inválida." });
             return;
           }
           if (calories === "invalid") {
+            setMoreOpen(true);
             setError("calories", { type: "validate", message: "Calorias inválidas." });
             return;
           }
           if (avgHeartRate === "invalid") {
+            setMoreOpen(true);
             setError("avgHeartRate", { type: "validate", message: "Frequência cardíaca inválida." });
             return;
           }
@@ -255,7 +267,8 @@ export function MatchForm({
         },
       )}
     >
-      <section className="grid gap-4 rounded-2xl border bg-card p-4 shadow-xs">
+      <section className="grid gap-4 rounded-3xl border bg-card p-4 shadow-[var(--shadow-card)]">
+        <StepLabel step="1" title="Resultado e placar" />
         {askSport ? (
           <Field label="Esporte da partida" htmlFor="sport">
             <Controller
@@ -296,6 +309,8 @@ export function MatchForm({
             </p>
           ) : null}
         </Field>
+
+        <StepLabel step="2" title="Quem jogou" />
 
         <Field label="Adversário" htmlFor="opponentId" error={errors.opponentId?.message}>
           <Controller
@@ -414,28 +429,39 @@ export function MatchForm({
         ) : null}
       </section>
 
-      <section className="grid gap-4 rounded-2xl border bg-card p-4 shadow-xs">
-        <h2 className="text-sm font-semibold">Esforço</h2>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Horas" htmlFor="durationHours" hint="opcional" error={errors.durationHours?.message}>
-            <Input id="durationHours" inputMode="numeric" placeholder="ex.: 1" {...register("durationHours")} />
+      <details
+        className="rounded-3xl border bg-card p-4 shadow-[var(--shadow-card)]"
+        open={moreOpen}
+        onToggle={(event) => setMoreOpen(event.currentTarget.open)}
+      >
+        <summary className="cursor-pointer list-none text-sm font-semibold marker:content-none">
+          <span className="flex items-center justify-between gap-3">
+            Mais detalhes
+            <span className="text-xs font-medium text-muted-foreground">duração, km, kcal, FC</span>
+          </span>
+        </summary>
+        <div className="mt-4 grid gap-4">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Horas" htmlFor="durationHours" hint="opcional" error={errors.durationHours?.message}>
+              <Input id="durationHours" inputMode="numeric" placeholder="ex.: 1" {...register("durationHours")} />
+            </Field>
+            <Field label="Minutos" htmlFor="durationMinutes" hint="opcional">
+              <Input id="durationMinutes" inputMode="numeric" placeholder="ex.: 25" {...register("durationMinutes")} />
+            </Field>
+          </div>
+          <Field label="Km percorridos" htmlFor="distanceKm" hint="opcional" error={errors.distanceKm?.message}>
+            <Input id="distanceKm" inputMode="decimal" placeholder="ex.: 3,2 km" {...register("distanceKm")} />
           </Field>
-          <Field label="Minutos" htmlFor="durationMinutes" hint="opcional">
-            <Input id="durationMinutes" inputMode="numeric" placeholder="ex.: 25" {...register("durationMinutes")} />
+          <Field label="Kcal gastas" htmlFor="calories" hint="opcional" error={errors.calories?.message}>
+            <Input id="calories" inputMode="numeric" placeholder="ex.: 540 kcal" {...register("calories")} />
+          </Field>
+          <Field label="FC média" htmlFor="avgHeartRate" hint="opcional" error={errors.avgHeartRate?.message}>
+            <Input id="avgHeartRate" inputMode="numeric" placeholder="ex.: 145 bpm" {...register("avgHeartRate")} />
           </Field>
         </div>
-        <Field label="Km percorridos" htmlFor="distanceKm" hint="opcional" error={errors.distanceKm?.message}>
-          <Input id="distanceKm" inputMode="decimal" placeholder="ex.: 3,2 km" {...register("distanceKm")} />
-        </Field>
-        <Field label="Kcal gastas" htmlFor="calories" hint="opcional" error={errors.calories?.message}>
-          <Input id="calories" inputMode="numeric" placeholder="ex.: 540 kcal" {...register("calories")} />
-        </Field>
-        <Field label="FC média" htmlFor="avgHeartRate" hint="opcional" error={errors.avgHeartRate?.message}>
-          <Input id="avgHeartRate" inputMode="numeric" placeholder="ex.: 145 bpm" {...register("avgHeartRate")} />
-        </Field>
-      </section>
+      </details>
 
-      <section className="grid gap-4 rounded-2xl border bg-card p-4 shadow-xs">
+      <section className="grid gap-4 rounded-3xl border bg-card p-4 shadow-[var(--shadow-card)]">
         <h2 className="text-sm font-semibold">Seu desempenho</h2>
         <Field label="Pontos fortes" htmlFor="strengths" hint="opcional">
           <Textarea id="strengths" placeholder="O que funcionou no seu jogo" {...register("strengths")} />
@@ -449,7 +475,7 @@ export function MatchForm({
         </Field>
       </section>
 
-      <section className="grid gap-4 rounded-2xl border bg-card p-4 shadow-xs">
+      <section className="grid gap-4 rounded-3xl border bg-card p-4 shadow-[var(--shadow-card)]">
         <h2 className="text-sm font-semibold">O adversário nesta partida</h2>
         <Field label="Pontos fortes" htmlFor="opponentStrengths" hint="opcional">
           <Textarea
@@ -467,7 +493,7 @@ export function MatchForm({
         </Field>
       </section>
 
-      <section className="grid gap-4 rounded-2xl border bg-card p-4 shadow-xs">
+      <section className="grid gap-4 rounded-3xl border bg-card p-4 shadow-[var(--shadow-card)]">
         <Field label="Observações" htmlFor="notes" hint="opcional">
           <Textarea id="notes" placeholder="Clima, momento, tática, lesão..." {...register("notes")} />
         </Field>
@@ -487,5 +513,14 @@ export function MatchForm({
       </Button>
       {extra}
     </form>
+  );
+}
+
+function StepLabel({ step, title }: { step: string; title: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="grid size-7 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{step}</span>
+      <h2 className="text-sm font-semibold">{title}</h2>
+    </div>
   );
 }

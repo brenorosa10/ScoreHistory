@@ -19,12 +19,13 @@ export function InvitePage() {
   });
 
   return (
-    <main className="mx-auto grid min-h-svh w-full max-w-md gap-4 px-4 py-10">
-      <h1 className="text-2xl font-bold">Convite para vincular</h1>
+    <main className="mx-auto grid min-h-svh w-full max-w-md content-start gap-4 px-4 py-10">
+      <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">ScoreHistory</p>
+      <h1 className="text-3xl font-bold">Convite para vincular</h1>
       {invite.isPending ? <p className="text-sm text-muted-foreground">Carregando convite…</p> : null}
       {invite.isError ? <p className="text-sm text-destructive">Convite inválido ou expirado.</p> : null}
       {invite.data ? (
-        <section className="grid gap-3 rounded-2xl border bg-card p-4 shadow-xs">
+        <section className="grid gap-3 rounded-3xl border bg-card p-5 shadow-[var(--shadow-card)]">
           <p className="text-sm">
             <span className="font-semibold">{invite.data.inviterName}</span> convidou você para vincular o adversário{" "}
             <span className="font-semibold">{invite.data.opponentName}</span>.

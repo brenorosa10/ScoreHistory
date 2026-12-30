@@ -184,8 +184,8 @@ function ScoreSide({
             }
           }}
           className={cn(
-            "rounded-xl border border-input bg-background text-center font-semibold tabular-nums outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
-            large ? "h-14 w-16 text-2xl" : "h-11 w-14 text-base",
+            "rounded-2xl border border-input bg-card text-center font-semibold tabular-nums outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            large ? "h-14 w-16 text-2xl" : "h-12 w-14 text-lg",
           )}
         />
         <Button

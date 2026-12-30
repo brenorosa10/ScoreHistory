@@ -163,7 +163,7 @@ export function FinanceSection() {
     ].some((v) => v != null);
 
   return (
-    <section className="grid min-w-0 gap-4 overflow-hidden rounded-2xl border bg-card p-4 shadow-xs">
+    <section className="grid min-w-0 gap-4 overflow-hidden rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)]">
       <SectionHeading
         icon={<Wallet className="size-4" />}
         title="Financeiro"

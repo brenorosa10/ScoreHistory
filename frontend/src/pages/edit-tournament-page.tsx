@@ -48,7 +48,7 @@ export function EditTournamentPage() {
       {!data ? <p className="px-4 pt-4 text-sm text-muted-foreground">Carregando…</p> : null}
       {data && !data.isOwner ? <p className="px-4 pt-4 text-sm">Só quem organiza pode editar.</p> : null}
       {data?.isOwner ? (
-        <main className="grid gap-4 px-4 pt-4 pb-8">
+        <main className="grid gap-4 px-4 pt-4 md:px-8 pb-8">
           <Field label="Nome" htmlFor="name">
             <Input id="name" value={name} onChange={(event) => setName(event.target.value)} />
           </Field>

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ScoreBuilder } from "@/components/score-builder";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { deleteTournament, downloadStageWorkbook, getTournament, promoteParticipant, saveTournamentResult, type TournamentCategory, type TournamentDetail, type TournamentFixture } from "@/lib/api";
 import { emptySet, formatScore, parseScore, scoreFieldError, suggestResult, type ScoreEntry } from "@/lib/score";
 
@@ -39,9 +40,15 @@ export function TournamentDetailPage() {
   return (
     <>
       <PageHeader title={data?.name ?? "Torneio"} back />
-      {tournament.isPending || !data || !category ? <p className="px-4 pt-4 text-sm text-muted-foreground">Carregando…</p> : null}
+      {tournament.isPending || !data || !category ? (
+        <div className="grid gap-3 px-4 pt-4 md:px-8">
+          <Skeleton className="h-8 w-40" />
+          <Skeleton className="h-28 rounded-3xl" />
+          <Skeleton className="h-40 rounded-3xl" />
+        </div>
+      ) : null}
       {data && category ? (
-        <main className="grid gap-5 px-4 pt-4 pb-10">
+        <main className="grid gap-5 px-4 pt-4 md:px-8 pb-10">
           <header className="grid gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <StatusChip status={data.status} />
@@ -73,7 +80,7 @@ export function TournamentDetailPage() {
             </div>
           </header>
           {category.championName ? (
-            <section className="grid gap-2 rounded-2xl bg-primary p-4 text-primary-foreground">
+            <section className="grid gap-2 rounded-3xl bg-primary p-5 text-primary-foreground shadow-[var(--shadow-card)]">
               <p className="flex items-center gap-2 text-sm font-medium"><Trophy className="size-4" /> Campeão · {category.name}</p>
               <p className="text-2xl font-bold break-words">{category.championName}</p>
               <Button type="button" variant="secondary" className="w-fit" onClick={() => void shareChampion(data.name, category.name, category.championName ?? "")}>Compartilhar</Button>
@@ -373,7 +380,7 @@ export function ResultSheet({
           mutation.mutate(false);
         }}
       >
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 md:px-8">
           <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-muted" />
           <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Resultado</p>
           <p className="mt-1 text-xl font-bold break-words">{aName}</p>

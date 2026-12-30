@@ -37,9 +37,9 @@ export function GoalsPage() {
   return (
     <>
       <PageHeader title="Metas" description="Progresso e conquistas" back />
-      <main className="grid gap-5 px-4 pt-4">
+      <main className="grid gap-5 px-4 pt-4 md:px-8">
         <form
-          className="grid gap-3 rounded-2xl border bg-card p-4 shadow-xs"
+          className="grid gap-3 rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)]"
           onSubmit={(event) => {
             event.preventDefault();
             const value = Number(target);
@@ -88,7 +88,7 @@ export function GoalsPage() {
           {data?.goals.map((goal) => {
             const ratio = Math.min(100, Math.round((goal.progress / Math.max(1, goal.target)) * 100));
             return (
-              <article key={goal.id} className="grid gap-2 rounded-2xl border bg-card p-4 shadow-xs">
+              <article key={goal.id} className="grid gap-2 rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)]">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="font-medium">{goal.title}</p>
@@ -112,7 +112,7 @@ export function GoalsPage() {
         <section className="grid gap-2">
           <h2 className="text-base font-semibold">Conquistas</h2>
           {data?.achievements.map((item) => (
-            <article key={item.id} className="rounded-2xl border bg-card p-4 shadow-xs">
+            <article key={item.id} className="rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)]">
               <p className="font-medium">{item.title}</p>
               <p className="text-sm text-muted-foreground">{item.description}</p>
               <p className="mt-1 text-xs font-medium">{item.unlocked ? "Desbloqueada" : `${item.progress} de ${item.target}`}</p>

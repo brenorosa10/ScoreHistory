@@ -37,7 +37,7 @@ export function ImportMatchesPage() {
   return (
     <>
       <PageHeader title="Importar partidas" description="CSV ou XLSX" back />
-      <main className="grid gap-4 px-4 pt-4">
+      <main className="grid gap-4 px-4 pt-4 md:px-8">
         <p className="text-sm text-muted-foreground">
           Colunas: data, adversario, placar, resultado (V, D ou E), esporte, superficie, parceiro,
           segundo_adversario, observacoes. Placar incompleto, como 4-1, é aceito. Superfície pode ficar vazia.

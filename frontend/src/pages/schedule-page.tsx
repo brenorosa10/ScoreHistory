@@ -28,7 +28,7 @@ export function SchedulePage() {
   return (
     <>
       <PageHeader title="Programação" back />
-      <main className="grid gap-4 px-4 pt-4 pb-8">
+      <main className="grid gap-4 px-4 pt-4 md:px-8 pb-8">
         <div className="flex gap-2 overflow-x-auto">
           <button type="button" onClick={() => setCategoryId(null)} className={!active ? "shrink-0 rounded-full bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground" : "shrink-0 rounded-full bg-muted px-3 py-1.5 text-sm font-medium"}>Todas</button>
           {categories.map((category) => (

@@ -27,7 +27,7 @@ export function applyTheme(preference: ThemePreference): void {
 
   const themeColor = document.querySelector('meta[name="theme-color"]:not([media])');
   if (themeColor) {
-    themeColor.setAttribute("content", resolved === "dark" ? "#1a221d" : "#f7faf7");
+    themeColor.setAttribute("content", resolved === "dark" ? "#1c2824" : "#f6f3ea");
   }
 }
 

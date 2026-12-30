@@ -81,7 +81,7 @@ export function OpponentDetailPage() {
     return (
       <>
         <PageHeader title="Confrontos" back />
-        <div className="grid gap-4 px-4 pt-4">
+        <div className="grid gap-4 px-4 pt-4 md:px-8">
           <Skeleton className="h-28 rounded-2xl" />
           <Skeleton className="h-16 rounded-2xl" />
           <Skeleton className="h-16 rounded-2xl" />
@@ -130,8 +130,8 @@ export function OpponentDetailPage() {
         }
       />
 
-      <main className="grid gap-5 px-4 pt-4">
-        <section className="grid gap-4 rounded-2xl border bg-card p-4 shadow-xs">
+      <main className="grid gap-5 px-4 pt-4 md:px-8">
+        <section className="grid gap-4 rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)]">
           <div className="flex items-center gap-3">
             <span className="grid size-12 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">
               {toInitials(opponent.name)}
@@ -206,7 +206,7 @@ export function OpponentDetailPage() {
                 key={item.matchId}
                 to="/partidas/$matchId"
                 params={{ matchId: item.matchId }}
-                className="grid gap-2 rounded-2xl border bg-card p-3 text-sm shadow-xs"
+                className="grid gap-2 rounded-2xl border bg-card p-3 text-sm shadow-[var(--shadow-card)]"
               >
                 <span className="text-xs text-muted-foreground">{formatMonth(item.playedAt)} · {item.sport}</span>
                 <ColoredScore score={item.score} className="font-semibold" />

@@ -21,8 +21,8 @@ export function NewOpponentPage() {
     <>
       <PageHeader title="Novo adversário" description="Monte o perfil de quem você enfrenta" back />
 
-      <main className="px-4 pt-4">
-        <div className="rounded-2xl border bg-card p-4 shadow-xs">
+      <main className="px-4 pt-4 md:px-8">
+        <div className="rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)]">
           <OpponentForm
             submitLabel="Salvar adversário"
             pending={mutation.isPending}

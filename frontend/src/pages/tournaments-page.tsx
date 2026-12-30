@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Plus, Trophy } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { listTournaments, type TournamentSummary } from "@/lib/api";
 
 export function TournamentsPage() {
@@ -24,13 +25,18 @@ export function TournamentsPage() {
           </Button>
         }
       />
-      <main className="grid gap-5 px-4 pt-4 pb-8">
+      <main className="grid gap-5 px-4 pt-4 pb-8 md:px-8">
         {!online ? (
           <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">
             Torneios precisam de internet. Conecte-se para ver a chave e os resultados.
           </p>
         ) : null}
-        {online && tournaments.isPending ? <p className="text-sm text-muted-foreground">Carregando…</p> : null}
+        {online && tournaments.isPending ? (
+          <div className="grid gap-2">
+            <Skeleton className="h-24 rounded-2xl" />
+            <Skeleton className="h-24 rounded-2xl" />
+          </div>
+        ) : null}
         {empty ? (
           <div className="grid justify-items-center gap-2 rounded-2xl border border-dashed bg-card px-6 py-10 text-center">
             <Trophy className="size-8 text-primary" />
@@ -52,7 +58,7 @@ function Group({ title, rows }: { title: string; rows: TournamentSummary[] }) {
     <section className="grid gap-2">
       <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h2>
       {rows.map((item) => (
-        <Link key={item.id} to="/torneios/$tournamentId" params={{ tournamentId: item.id }} className="grid gap-2 rounded-2xl border bg-card p-4 shadow-xs">
+        <Link key={item.id} to="/torneios/$tournamentId" params={{ tournamentId: item.id }} className="grid gap-2 rounded-3xl border bg-card p-4 shadow-[var(--shadow-card)] transition-colors active:bg-accent">
           <div className="flex items-start gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary"><Trophy className="size-5" /></span>
             <span className="min-w-0 flex-1">

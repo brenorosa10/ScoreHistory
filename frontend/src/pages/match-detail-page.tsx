@@ -46,7 +46,7 @@ export function MatchDetailPage() {
     return (
       <>
         <PageHeader title="Partida" back />
-        <div className="grid gap-4 px-4 pt-4">
+        <div className="grid gap-4 px-4 pt-4 md:px-8">
           <Skeleton className="h-11 w-24 rounded-xl" />
           <Skeleton className="h-36 rounded-2xl" />
           <Skeleton className="h-24 rounded-2xl" />
@@ -106,7 +106,7 @@ export function MatchDetailPage() {
         }
       />
 
-      <main className="grid gap-5 px-4 pt-4">
+      <main className="grid gap-5 px-4 pt-4 md:px-8">
         <section
           className={cn("grid gap-3 rounded-2xl p-5 shadow-lg", resultBannerClass(match.won))}
         >
@@ -138,7 +138,7 @@ export function MatchDetailPage() {
           ) : null}
         </section>
 
-        <section className="rounded-2xl border bg-card p-4 shadow-xs">
+        <section className="rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)]">
           <ColoredScore score={match.score} className="text-3xl leading-none font-bold" />
           {match.tournamentName ? <p className="mt-2 text-xs text-muted-foreground">Torneio: {match.tournamentName}</p> : null}
           {match.confirmationStatus ? (
@@ -175,7 +175,7 @@ export function MatchDetailPage() {
 
         <ShareMatchCard match={match} />
 
-        <section className="rounded-2xl border bg-card p-0 shadow-xs">
+        <section className="rounded-2xl border bg-card p-0 shadow-[var(--shadow-card)]">
           {h2hPending ? (
             <div className="grid gap-3 p-4">
               <Skeleton className="h-5 w-32" />
@@ -229,7 +229,7 @@ export function MatchDetailPage() {
         />
 
         {details.length > 0 ? (
-          <section className="grid gap-3 rounded-2xl border bg-card p-4 shadow-xs">
+          <section className="grid gap-3 rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)]">
             {details.map((item) => (
               <div key={item.title} className="grid gap-1">
                 <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">

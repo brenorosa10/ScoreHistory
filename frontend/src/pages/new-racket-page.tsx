@@ -20,7 +20,7 @@ export function NewRacketPage() {
   return (
     <>
       <PageHeader title="Nova raquete" description="Cadastre o setup e o histórico de trocas" back />
-      <main className="px-4 pt-4 pb-6">
+      <main className="px-4 pt-4 md:px-8 pb-6">
         <RacketForm
           submitLabel="Salvar raquete"
           pending={mutation.isPending}

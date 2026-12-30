@@ -18,14 +18,14 @@ export function WinRateChart({ points }: { points: Point[] }) {
   const area = `${coords[0]?.x},${height - pad} ${line} ${coords[coords.length - 1]?.x},${height - pad}`;
 
   return (
-    <figure className="grid gap-2">
+    <figure className="grid gap-2 rounded-2xl bg-muted/50 p-3">
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Evolução do aproveitamento" className="w-full">
         <line x1={pad} y1={height - pad} x2={width - pad} y2={height - pad} className="stroke-border" />
         <line x1={pad} y1={baseline} x2={width - pad} y2={baseline} className="stroke-warning" strokeDasharray="4 4" />
-        <polygon points={area} className="fill-primary/20" />
-        <polyline fill="none" stroke="currentColor" strokeWidth="2.5" points={line} className="text-primary" />
+        <polygon points={area} className="fill-brand/25" />
+        <polyline fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" points={line} className="text-primary" />
         {coords.map((point) => (
-          <circle key={`${point.label}-${point.x}`} cx={point.x} cy={point.y} r="3.5" className="fill-success stroke-card" strokeWidth="1.5" />
+          <circle key={`${point.label}-${point.x}`} cx={point.x} cy={point.y} r="4" className="fill-brand stroke-card" strokeWidth="2" />
         ))}
       </svg>
       <figcaption className="flex justify-between text-[0.65rem] text-muted-foreground">

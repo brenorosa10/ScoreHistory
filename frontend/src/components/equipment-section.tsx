@@ -59,7 +59,7 @@ function RacketsSection() {
   const { data: finance } = useQuery(financeQueryOptions());
 
   return (
-    <section className="grid min-w-0 gap-4 overflow-hidden rounded-2xl border bg-card p-4 shadow-xs">
+    <section className="grid min-w-0 gap-4 overflow-hidden rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)]">
       <SectionHeading
         icon={<Backpack className="size-4" />}
         title="Raquetes"
@@ -108,7 +108,7 @@ function BallsSection() {
   const balls = finance?.balls ?? [];
 
   return (
-    <section className="grid min-w-0 gap-4 overflow-hidden rounded-2xl border bg-card p-4 shadow-xs">
+    <section className="grid min-w-0 gap-4 overflow-hidden rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)]">
       <SectionHeading
         icon={<BrandMark className="size-5" />}
         title="Bolinhas"
